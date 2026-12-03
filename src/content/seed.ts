@@ -37,14 +37,14 @@ export const SEED: SiteContent = {
       kicker: "A third space in Frazer Town", title: "Play. Read. Stay.",
       body: "PS5, sim racing, board games and a free library on one floor. Open 9 AM to 11 PM. One rule: no laptops.",
       price: "",
-      cam: [3.45, 4.95], yaw: 30, pitch: -5, at: null,
+      cam: [5.43, 7.25], yaw: 30, pitch: -8, at: null,
     },
     {
       id: "ps5", order: 1, spotLabel: "PS5 corner",
       kicker: "Along the left wall", title: "PS5 corner",
       body: "Bean bags at one screen, a sofa at the other. Up to four players each. EA FC 27, GTA 6, Tekken 8 and more.",
       price: "₹300 an hour on weekdays, ₹500 on weekends",
-      cam: [4.1, 2.55], yaw: -90, pitch: -12, at: [1.5, 1.0, 2.5],
+      cam: [5.6, 3.55], yaw: -90, pitch: -13, at: [1.5, 1.0, 3.5],
       pageSlug: "whats-here",
     },
     {
@@ -52,7 +52,7 @@ export const SEED: SiteContent = {
       kicker: "Against the far wall", title: "Sim racing",
       body: "Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.",
       price: "₹400 to ₹650 an hour",
-      cam: [4.35, 4.5], yaw: 0, pitch: -8, at: [4.3, 1.3, 1.2],
+      cam: [6.08, 5.3], yaw: 0, pitch: -8, at: [6.03, 1.3, 1.2],
       pageSlug: "sim-racing",
     },
     {
@@ -60,7 +60,7 @@ export const SEED: SiteContent = {
       kicker: "In the middle of the room", title: "Board games and chai",
       body: "The chill zone. Pick a table, open a box, lose track of the afternoon.",
       price: "₹500 for 30 days. Free if you book gaming.",
-      cam: [4.5, 4.3], yaw: 62, pitch: -12, at: [6.9, 1.0, 2.9],
+      cam: [6.55, 5.84], yaw: 62, pitch: -14, at: [9.66, 1.0, 4.06],
       pageSlug: "third-space",
     },
     {
@@ -68,7 +68,7 @@ export const SEED: SiteContent = {
       kicker: "By the long windows", title: "Reading room",
       body: "A bookshelf at each end and reading lamps on the tables. 500+ books, run by Safar-e-Siyahi. Borrow one or read it here.",
       price: "Always free",
-      cam: [7.7, 3.7], yaw: 52, pitch: -7, at: [9.8, 1.2, 2.7],
+      cam: [11.47, 5.27], yaw: 52, pitch: -11, at: [14.2, 1.2, 3.78],
       pageSlug: "library",
     },
     {
@@ -76,7 +76,7 @@ export const SEED: SiteContent = {
       kicker: "Reception, by the door", title: "Start here.",
       body: "Walk up, pick a zone, stay as long as you like. Or book ahead on WhatsApp.",
       price: "",
-      cam: [5.9, 2.1], yaw: 179, pitch: 0, at: [5.95, 1.3, 4.7],
+      cam: [6.4, 4.6], yaw: 141, pitch: -10, at: [8.33, 1.3, 6.9],
       pageSlug: "visit",
     },
   ],

@@ -19,7 +19,7 @@ const SETTINGS_BACKFILL: Record<string, unknown> = {
 };
 
 /** Zone poses as shipped in phase 1. A zone still holding exactly these gets the current seed pose. */
-const PHASE1_POSES: Record<string, { cam: [number, number]; yaw: number; pitch: number; at: [number, number, number] | null }> = {
+export const PHASE1_POSES: Record<string, { cam: [number, number]; yaw: number; pitch: number; at: [number, number, number] | null }> = {
   door: { cam: [3.45, 4.95], yaw: 30, pitch: -5, at: null },
   ps5: { cam: [4.1, 2.55], yaw: -90, pitch: -12, at: [1.5, 1.0, 2.5] },
   race: { cam: [4.35, 4.5], yaw: 0, pitch: -8, at: [4.3, 1.3, 1.2] },

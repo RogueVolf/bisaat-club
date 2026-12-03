@@ -11,8 +11,17 @@ function mul(a: Float32Array, b: Float32Array): Float32Array<ArrayBuffer> {
 }
 
 /**
- * Projection × view, column-major (reference updateMatrices). fov 72° when the view is
- * portrait, 56° otherwise; near 0.05, far 80. `camera.yaw`/`pitch` already include the
+ * Vertical field of view in degrees. Portrait views get the vertical angle that gives a 70° horizontal
+ * angle, clamped to 72..88° (an iPhone 13 canvas of about 390x468 gets about 80°); landscape views get 60°.
+ */
+export function verticalFovDeg(W: number, H: number): number {
+  if (W >= H) return 60;
+  return Math.min(88, Math.max(72, 2 * Math.atan(Math.tan(35 * RAD) * H / W) / RAD));
+}
+
+/**
+ * Projection × view, column-major (reference updateMatrices), with the vertical angle from
+ * `verticalFovDeg`; near 0.05, far 80. `camera.yaw`/`pitch` already include the
  * drag offset and `camera.eyeY` already includes the bob.
  */
 export function buildViewProjection(camera: CameraState, W: number, H: number): Float32Array<ArrayBuffer> {
@@ -21,7 +30,7 @@ export function buildViewProjection(camera: CameraState, W: number, H: number): 
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   const e = [camera.x, camera.eyeY, camera.z];
   const Vm = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]), -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), (f[0] * e[0] + f[1] * e[1] + f[2] * e[2]), 1]);
-  const fov = (W < H ? 72 : 56) * RAD, t = 1 / Math.tan(fov / 2), n = .05, fr = 80;
+  const fov = verticalFovDeg(W, H) * RAD, t = 1 / Math.tan(fov / 2), n = .05, fr = 80;
   const P = new Float32Array([t / (W / H), 0, 0, 0, 0, t, 0, 0, 0, 0, (fr + n) / (n - fr), -1, 0, 0, 2 * fr * n / (n - fr), 0]);
   return mul(P, Vm);
 }

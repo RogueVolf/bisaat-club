@@ -1,4 +1,8 @@
-/* Shaders, verbatim from the reference page. uDay blends light mode (soft daylight) and dark mode (lamps only). */
+import { BOARD_ORIGIN, RD, RECEPTION, RH, RW, S } from "./geometry";
+
+/* Shaders, from the reference page. uDay blends light mode (soft daylight) and dark mode (lamps only). The room's
+   size, the window runs (positions scaled by S), the sign and the board come from the geometry, as GLSL floats. */
+const fl = (v: number) => v.toFixed(4);
 export const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aM;attribute vec3 aC;attribute vec4 aU;uniform mat4 uPV;varying vec3 vP;varying vec3 vN;varying float vM;varying vec3 vC;varying vec4 vU;void main(){vP=aP;vN=aN;vM=aM;vC=aC;vU=aU;gl_Position=uPV*vec4(aP,1.0);}';
 
 export function fragmentShader(NB: number, NL: number): string {
@@ -6,15 +10,15 @@ export function fragmentShader(NB: number, NL: number): string {
 'precision highp float;',
 'varying vec3 vP;varying vec3 vN;varying float vM;varying vec3 vC;varying vec4 vU;',
 'uniform vec3 uEye;uniform vec2 uRes;uniform float uDay;uniform vec3 uBmin['+NB+'];uniform vec3 uBmax['+NB+'];uniform vec4 uLamp['+NL+'];uniform sampler2D uLogo;',
-'const vec3 SUN=vec3(0.8639,0.4319,-0.2592);const float RW=11.0;const float RD=5.5;',
+'const vec3 SUN=vec3(0.8639,0.4319,-0.2592);const float RW='+fl(RW)+';const float RD='+fl(RD)+';const float RH='+fl(RH)+';',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}',
 'float fbm(vec2 p){float a=0.5,s=0.0;for(int i=0;i<4;i++){s+=a*noise(p);p*=2.03;a*=0.5;}return s;}',
 'float band(float a,float b,float x,float s){return smoothstep(a-s,a+s,x)*(1.0-smoothstep(b-s,b+s,x));}',
 'float paneY(float y,float s){float m=band(0.75,2.45,y,s);float bar=band(1.9,1.95,y,0.004)*clamp(1.0-s*14.0,0.0,1.0);return m*(1.0-bar);}',
 'float winVis(vec3 p,vec3 d,float s){float m=0.0;',
-' if(d.x>0.001){float t=(RW-p.x)/d.x;vec3 h=p+d*t;float ss=s*(1.0+t*0.25);if(h.z>0.0){float f=mod(h.z-0.25,1.25);m=max(m,paneY(h.y,ss)*band(0.0,1.13,f,min(ss,0.3))*band(0.25,5.13,h.z,ss));}}',
-' if(d.z<-0.001){float t=-p.z/d.z;vec3 h=p+d*t;float ss=s*(1.0+t*0.25);if(h.x<RW){float f=mod(h.x-7.4,1.2);m=max(m,paneY(h.y,ss)*band(0.0,1.08,f,min(ss,0.3))*band(7.4,10.88,h.x,ss));}}',
+' if(d.x>0.001){float t=(RW-p.x)/d.x;vec3 h=p+d*t;float ss=s*(1.0+t*0.25);if(h.z>0.0){float f=mod(h.z-'+fl(.25*S)+','+fl(1.25*S)+');m=max(m,paneY(h.y,ss)*band(0.0,'+fl(1.13*S)+',f,min(ss,0.3))*band('+fl(.25*S)+','+fl(5.13*S)+',h.z,ss));}}',
+' if(d.z<-0.001){float t=-p.z/d.z;vec3 h=p+d*t;float ss=s*(1.0+t*0.25);if(h.x<RW){float f=mod(h.x-'+fl(7.4*S)+','+fl(1.2*S)+');m=max(m,paneY(h.y,ss)*band(0.0,'+fl(1.08*S)+',f,min(ss,0.3))*band('+fl(7.4*S)+','+fl(10.88*S)+',h.x,ss));}}',
 ' return m;}',
 'float occl(vec3 p,vec3 d){vec3 inv=1.0/d;for(int i=0;i<'+NB+';i++){vec3 t0=(uBmin[i]-p)*inv;vec3 t1=(uBmax[i]-p)*inv;vec3 a=min(t0,t1);vec3 c=max(t0,t1);float tn=max(max(a.x,a.y),a.z);float tf=min(min(c.x,c.y),c.z);if(tf>max(tn,0.02))return 0.0;}return 1.0;}',
 'float contact(vec3 p){float ao=1.0;for(int i=0;i<'+NB+';i++){if(uBmin[i].y<0.5){vec2 d=max(max(uBmin[i].xz-p.xz,p.xz-uBmax[i].xz),0.0);float lift=uBmin[i].y;float h=min(uBmax[i].y,1.0);ao*=mix(1.0-0.42*clamp(h*1.6,0.3,1.0)*(1.0-lift*1.6),1.0,smoothstep(0.0,0.12+0.2*h+lift*0.5,length(d)));}}return ao;}',
@@ -47,18 +51,18 @@ export function fragmentShader(NB: number, NL: number): string {
 '  alb=lin(pal)*(0.75+0.4*hash(vec2(id,row+9.0)));alb*=0.55+0.45*smoothstep(0.0,0.12,fx);alb*=1.0+0.6*band(top*0.62,top*0.62+0.03,fy,0.004);}}}else{alb=wal;}}',
 ' else if(m<8.5){alb=alb*(1.0+2.5*bev)+0.02*bev;gloss=0.45;rough=0.1;}',
 ' else if(m<9.5){emis=lin(vC)*(1.5+1.1*max(-n.y,0.0))*mix(1.0,0.75,uDay);alb=vec3(0.0);}',
-' else if(m<10.5){vec2 c=floor((vP.xz-vec2(5.87,3.17))/0.05);alb=mod(c.x+c.y,2.0)>0.5?vec3(0.75,0.66,0.5):vec3(0.03,0.018,0.01);}',
-' else{alb*=0.95+0.1*fbm(vP.xy*3.0);if(n.z<-0.5){vec2 uv=vec2((7.25-vP.x)/2.6,(vP.y-1.5)/0.65);if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0){vec4 t=texture2D(uLogo,uv);alb=mix(alb,lin(t.rgb),t.a);}if(vP.y<0.09)alb=lin(vec3(0.353,0.227,0.141));}}',
+' else if(m<10.5){vec2 c=floor((vP.xz-vec2('+fl(BOARD_ORIGIN[0])+','+fl(BOARD_ORIGIN[1])+'))/0.05);alb=mod(c.x+c.y,2.0)>0.5?vec3(0.75,0.66,0.5):vec3(0.03,0.018,0.01);}',
+' else{alb*=0.95+0.1*fbm(vP.xy*3.0);if(n.z<-0.5){vec2 uv=vec2(('+fl(7.25+RECEPTION[0])+'-vP.x)/2.6,(vP.y-1.5)/0.65);if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0){vec4 t=texture2D(uLogo,uv);alb=mix(alb,lin(t.rgb),t.a);}if(vP.y<0.09)alb=lin(vec3(0.353,0.227,0.141));}}',
 ' vec3 col=emis;',
 ' if(dot(alb,vec3(1.0))>0.0){',
 '  vec3 ps=vP+n*0.012;float ndl=max(dot(n,SUN),0.0);float sun=0.0;',
 '  if(ndl>0.0&&uDay>0.01){float wv=winVis(ps,SUN,0.09);if(wv>0.001){float o=0.0;for(int i=0;i<3;i++){vec3 j=vec3(hash(gl_FragCoord.xy+float(i)*17.0),hash(gl_FragCoord.yx+float(i)*31.0),hash(gl_FragCoord.xy*1.7+float(i)*5.0))-0.5;o+=occl(ps,normalize(SUN+j*0.07));}sun=wv*o/3.0;}}',
 '  vec3 L=vec3(1.0,0.86,0.68)*2.2*ndl*sun*uDay;',
 '  vec3 tw=normalize(vec3(RW+0.6-vP.x,1.7-vP.y,0.0));float fall=mix(0.30,1.0,exp(-(RW-vP.x)*0.22));vec3 skyc=mix(vec3(0.10,0.13,0.22)*0.18,vec3(0.90,0.93,1.0)*1.35,uDay);L+=skyc*(max(dot(n,tw),0.0)*0.75+0.25)*fall;',
-'  vec3 tt=normalize(vec3(9.1-vP.x,1.7-vP.y,-0.4-vP.z));L+=skyc*0.6*(max(dot(n,tt),0.0)*0.75+0.25)*exp(-length(vP.xz-vec2(9.1,0.0))*0.3);',
+'  vec3 tt=normalize(vec3('+fl(9.1*S)+'-vP.x,1.7-vP.y,-0.4-vP.z));L+=skyc*0.6*(max(dot(n,tt),0.0)*0.75+0.25)*exp(-length(vP.xz-vec2('+fl(9.1*S)+',0.0))*0.3);',
 '  L+=mix(vec3(0.016,0.015,0.016),vec3(0.30,0.28,0.25),uDay)*(0.75+0.25*n.y);L+=vec3(1.0,0.9,0.75)*0.22*uDay*max(-n.y*0.8+0.2,0.0)*fall*smoothstep(3.2,0.0,vP.y);',
 '  float lk=mix(0.42,0.26,uDay);for(int i=0;i<'+NL+';i++){vec3 d=uLamp[i].xyz-vP;float r2=dot(d,d);L+=vec3(1.0,0.70,0.40)*uLamp[i].w*lk*(max(dot(n,normalize(d)),0.0)*0.8+0.2)/(0.55+r2);}',
-'  vec3 dd=vec3(min(vP.x,RW-vP.x),min(vP.y,2.9-vP.y),min(vP.z,RD-vP.z))+abs(n)*10.0;float ao=mix(0.6,1.0,smoothstep(0.0,0.55,min(dd.x,min(dd.y,dd.z))))*aoM;',
+'  vec3 dd=vec3(min(vP.x,RW-vP.x),min(vP.y,RH-vP.y),min(vP.z,RD-vP.z))+abs(n)*10.0;float ao=mix(0.6,1.0,smoothstep(0.0,0.55,min(dd.x,min(dd.y,dd.z))))*aoM;',
 '  if(m<0.5)ao*=contact(vP);else if(abs(n.y)<0.5&&m>2.5&&m<12.0)ao*=mix(0.62,1.0,smoothstep(0.0,0.3,vP.y));',
 '  col+=alb*L*ao;',
 '  if(gloss>0.0){vec3 R=reflect(-V,n);float F=0.04+0.96*pow(1.0-max(dot(n,V),0.0),5.0);float w=winVis(ps,R,rough);if(w>0.001&&m<0.5)w*=occl(ps,R);',

@@ -2,10 +2,23 @@ import { randomBytes } from "node:crypto";
 import { SEED } from "../../src/content/seed";
 import { MongoClient } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedDatabase } from "../../scripts/seed";
+import { PHASE1_POSES, seedDatabase } from "../../scripts/seed";
 import { SiteContentSchema } from "../../src/content/schema";
 
 const uri = process.env.MONGODB_URI_TEST;
+
+describe("PHASE1_POSES", () => {
+  it("holds exactly the zone poses shipped in phase 1 (main: src/content/seed.ts)", () => {
+    expect(PHASE1_POSES).toEqual({
+      door: { cam: [3.45, 4.95], yaw: 30, pitch: -5, at: null },
+      ps5: { cam: [4.1, 2.55], yaw: -90, pitch: -12, at: [1.5, 1.0, 2.5] },
+      race: { cam: [4.35, 4.5], yaw: 0, pitch: -8, at: [4.3, 1.3, 1.2] },
+      games: { cam: [4.5, 4.3], yaw: 62, pitch: -12, at: [6.9, 1.0, 2.9] },
+      lib: { cam: [7.7, 3.7], yaw: 52, pitch: -7, at: [9.8, 1.2, 2.7] },
+      desk: { cam: [5.9, 2.1], yaw: 179, pitch: 0, at: [5.95, 1.3, 4.7] },
+    });
+  });
+});
 
 describe.skipIf(!uri)("seed (integration)", () => {
   let client: MongoClient;
@@ -71,12 +84,12 @@ describe.skipIf(!uri)("seed (integration)", () => {
       await db.createCollection("zones");
       await db.createCollection("prices");
       await db.collection("settings").insertOne({ _id: "site", ...s1, address: a1 } as never);
-      const P1: Record<string, { cam: number[]; yaw: number; pitch: number; at: number[] | null }> = {};
-      for (const z of SEED.zones) P1[z.id] = { cam: z.cam, yaw: z.yaw, pitch: z.pitch, at: z.at };
+      // Phase 1 zones held the phase 1 poses, not today's seed poses.
+      const P1 = PHASE1_POSES;
       const zoneDocs = SEED.zones.map((z) => {
         const { pageSlug: _ps, ...rest } = z;
         void _ps;
-        return { _id: z.id, ...rest };
+        return { _id: z.id, ...rest, ...P1[z.id] };
       });
       zoneDocs.find((z) => z._id === "ps5")!.title = "Owner title";
       zoneDocs.find((z) => z._id === "race")!.cam = [9, 9] as [number, number];
@@ -109,11 +122,16 @@ describe.skipIf(!uri)("seed (integration)", () => {
       const race = byId("race");
       expect([race.cam, race.yaw, race.pitch, race.at]).toEqual([[9, 9], P1.race.yaw, P1.race.pitch, P1.race.at]);
       // Unedited zones get the (current) seed poses and pageSlug.
+      let moved = 0;
       for (const z of SEED.zones.filter((z) => z.id !== "race")) {
         const d = byId(z.id);
         expect([d.cam, d.yaw, d.pitch, d.at]).toEqual([z.cam, z.yaw, z.pitch, z.at]);
         expect(d.pageSlug).toBe(z.pageSlug);
+        const p1 = P1[z.id];
+        if (JSON.stringify([d.cam, d.yaw, d.pitch, d.at]) !== JSON.stringify([p1.cam, p1.yaw, p1.pitch, p1.at])) moved++;
       }
+      // The migration really moved poses: the seed differs from phase 1, so this is not vacuous.
+      expect(moved).toBeGreaterThan(0);
 
       // Owner page edit survives another --if-empty run.
       await db.collection("pages").updateOne({ _id: "visit" as never }, { $set: { heading: "Owner heading" } });

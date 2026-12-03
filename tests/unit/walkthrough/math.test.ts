@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildViewProjection, EYE, projectPoint } from "@/walkthrough/math";
+import { buildViewProjection, EYE, projectPoint, verticalFovDeg } from "@/walkthrough/math";
 import { SEED } from "@/content/seed";
 
-/* Oracle: the reference updateMatrices / project, ported line for line with its globals as arguments. */
+/* Oracle: the reference updateMatrices / project, ported line for line with its globals as arguments.
+   Phase 2 lens: portrait keeps a 70° horizontal angle (vertical clamped to 72..88°), landscape is 60° vertical. */
 function referencePV(cam: { x: number; z: number; yaw: number; pitch: number; bob: number }, look: { yaw: number; pitch: number }, W: number, H: number) {
   const RAD = Math.PI / 180;
   function mul(a: Float32Array, b: Float32Array) {
@@ -15,7 +16,8 @@ function referencePV(cam: { x: number; z: number; yaw: number; pitch: number; bo
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   const e = [cam.x, 1.56 + cam.bob, cam.z];
   const Vm = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]), -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), (f[0] * e[0] + f[1] * e[1] + f[2] * e[2]), 1]);
-  const fov = (W < H ? 72 : 56) * RAD, t = 1 / Math.tan(fov / 2), n = .05, fr = 80;
+  const v = W < H ? Math.min(88, Math.max(72, 2 * Math.atan(Math.tan(35 * RAD) * H / W) / RAD)) : 60;
+  const fov = v * RAD, t = 1 / Math.tan(fov / 2), n = .05, fr = 80;
   const P = new Float32Array([t / (W / H), 0, 0, 0, 0, t, 0, 0, 0, 0, (fr + n) / (n - fr), -1, 0, 0, 2 * fr * n / (n - fr), 0]);
   return mul(P, Vm);
 }
@@ -28,6 +30,26 @@ function referenceProject(PV: Float32Array, p: number[], W: number, H: number): 
 const zone = (id: string) => SEED.zones.find((z) => z.id === id)!;
 // 390x844 phone: header 58 px, sheet about 318 px tall (overlapping the view by 22 px) -> view about 390x468
 const W = 390, H = 844 - 58 - 318;
+
+describe("verticalFovDeg", () => {
+  it("gives a 70° horizontal angle on the iPhone 13 view (390x468)", () => {
+    const expected = 2 * Math.atan(Math.tan(35 * Math.PI / 180) * 1.2) * 180 / Math.PI;
+    expect(verticalFovDeg(390, 468)).toBeCloseTo(expected, 9);
+  });
+
+  it("clamps tall portrait views to 88°", () => {
+    expect(verticalFovDeg(390, 844)).toBe(88);
+  });
+
+  it("clamps near-square portrait views to 72°", () => {
+    expect(verticalFovDeg(390, 391)).toBe(72);
+  });
+
+  it("uses 60° in landscape", () => {
+    expect(verticalFovDeg(844, 390)).toBe(60);
+    expect(verticalFovDeg(500, 500)).toBe(60);
+  });
+});
 
 describe("buildViewProjection", () => {
   it("uses eye height 1.56", () => {
