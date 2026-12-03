@@ -146,5 +146,8 @@ html[data-mode="night"] #page .opens{background:var(--amber);color:var(--ink)}
 .pending .short{width:55%}
 @media (prefers-reduced-motion:no-preference){ .pending .bar{animation:pending 1.2s ease-in-out infinite alternate} }
 @keyframes pending{from{opacity:1}to{opacity:.55}}
-#pendingpage{position:fixed;right:0;bottom:0;left:0;z-index:20;overflow:hidden;background:var(--sheet);color:var(--text)}
+/* Revealed only after 100 ms, so a tap that resolves quickly never flashes the cover */
+#pendingpage{position:fixed;right:0;bottom:0;left:0;z-index:20;overflow:hidden;background:var(--sheet);color:var(--text);opacity:0;animation:reveal 0s .1s forwards}
+@media (prefers-reduced-motion:no-preference){ #pendingpage{animation:reveal .15s ease-out .1s forwards} }
+@keyframes reveal{to{opacity:1}}
 #pendingpage .inner{max-width:calc(68ch + 40px);margin:0 auto;padding:28px max(20px,env(safe-area-inset-right)) 40px max(20px,env(safe-area-inset-left));font-size:16px;line-height:1.55}

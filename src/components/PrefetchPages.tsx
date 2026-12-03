@@ -2,9 +2,11 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { PAGE_SLUGS } from "@/content/pages";
 import { shouldPrefetch, type ConnectionHint } from "@/content/prefetch";
+
+/** The prefetch kind, taken from the public useRouter().prefetch signature (the enum itself is internal). */
+type PrefetchKind = NonNullable<Parameters<ReturnType<typeof useRouter>["prefetch"]>[1]>["kind"];
 
 const PATHS = ["/", ...PAGE_SLUGS.map((slug) => `/${slug}`)];
 
@@ -24,7 +26,7 @@ export function PrefetchPages() {
     if (!shouldPrefetch(conn)) return;
     let cancelIdle = () => {};
     const run = () => {
-      // "full" is PrefetchKind.FULL; the enum lives in a Next internal module, so only its type is imported.
+      // "full" is PrefetchKind.FULL: the whole page, not just the shell up to loading.tsx
       for (const path of PATHS) if (path !== pathname) router.prefetch(path, { kind: "full" as PrefetchKind });
     };
     const whenIdle = () => {

@@ -190,17 +190,24 @@ async function tapAndTime(page: Page, link: Locator, path: string, heading: stri
   return { ms, after };
 }
 
-/** Waits for the page to go quiet, then two more seconds: the background prefetch runs when the page is idle. */
-async function settle(page: Page) {
+/**
+ * Opens `url` and waits until the background prefetch of `target` has been answered (a full RSC fetch of
+ * that path: Next marks shell and route-tree prefetches with Next-Router-Prefetch, a full one not), then for the network to go quiet.
+ */
+async function openAndSettle(page: Page, url: string, target: string) {
+  const prefetched = page.waitForResponse((r) => {
+    const u = new URL(r.url());
+    return u.pathname === target && u.searchParams.has("_rsc") && !r.request().headers()["next-router-prefetch"];
+  });
+  await page.goto(url);
+  await prefetched;
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(2000);
 }
 
 const headingOf = (slug: string) => SEED.pages.find((p) => p.slug === slug)!.heading;
 
 test("after the homepage settles, a menu tap shows Prices at once, with no request to the server", async ({ page }) => {
-  await page.goto("/");
-  await settle(page);
+  await openAndSettle(page, "/", "/prices");
   await page.locator("#menubtn").tap();
   const { ms, after } = await tapAndTime(page, page.locator("dialog#menu").getByRole("link", { name: "Prices" }), "/prices", headingOf("prices"));
   console.log(`tap → Prices heading: ${ms.toFixed(0)} ms`);
@@ -209,8 +216,7 @@ test("after the homepage settles, a menu tap shows Prices at once, with no reque
 });
 
 test("after /visit settles, the footer Library link shows the page at once, with no request to the server", async ({ page }) => {
-  await page.goto("/visit");
-  await settle(page);
+  await openAndSettle(page, "/visit", "/library");
   const { ms, after } = await tapAndTime(page, page.locator("#foot").getByRole("link", { name: "Library" }), "/library", headingOf("library"));
   console.log(`tap → Library heading: ${ms.toFixed(0)} ms`);
   expect(after).toEqual([]);
