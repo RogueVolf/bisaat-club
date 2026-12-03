@@ -1,7 +1,9 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { SEED } from "@/content/seed";
-import { SiteContentSchema, type SiteContent } from "@/content/schema";
+import { z } from "zod";
+import { EventSchema, PageSchema, SiteContentSchema, type Page, type SiteContent } from "@/content/schema";
+import { PAGE_SLUGS, type PageSlug } from "@/content/pages";
 import { assertSafeKeys } from "@/content/safe-keys";
 import { getReadDb } from "@/server/db/client";
 import { describeFallback } from "./describe-error";
@@ -15,6 +17,23 @@ function stripId<T extends { _id?: unknown }>(doc: T): Omit<T, "_id"> {
 
 const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
 
+/** Parse each document on its own; invalid ones are skipped with a warning naming index and issue codes only. */
+function parseEach<S extends z.ZodType>(label: string, schema: S, docs: unknown[]): z.output<S>[] {
+  const out: z.output<S>[] = [];
+  docs.forEach((doc, i) => {
+    const r = schema.safeParse(doc);
+    if (r.success) out.push(r.data);
+    else console.warn(`content: skipping ${label}.${i} (${describeFallback(r.error)})`);
+  });
+  return out;
+}
+
+export function pageFor(content: SiteContent, slug: PageSlug): Page {
+  const page = content.pages.find((p) => p.slug === slug) ?? SEED.pages.find((p) => p.slug === slug);
+  if (!page) throw new Error(`no page for slug ${slug}`);
+  return page;
+}
+
 export async function loadSiteContentFromDb(): Promise<SiteContent> {
   const db = await getReadDb();
   const [settings, zones, prices, pages, events] = await Promise.all([
@@ -25,7 +44,7 @@ export async function loadSiteContentFromDb(): Promise<SiteContent> {
     db.collection(COLLECTIONS.events).find({}).toArray(),
   ]);
   if (settings.length !== 1) throw new Error("settings document missing");
-  if (zones.length === 0 || prices.length === 0 || pages.length === 0) throw new Error("content collections empty");
+  if (zones.length === 0 || prices.length === 0) throw new Error("content collections empty");
   const raw = {
     settings: stripId(settings[0]),
     zones: zones.map(stripId),
@@ -34,7 +53,18 @@ export async function loadSiteContentFromDb(): Promise<SiteContent> {
     events: events.map(stripId),
   };
   assertSafeKeys(raw);
-  const content = SiteContentSchema.parse(raw) as SiteContent;
+  // Settings, zones and prices are all-or-nothing: any invalid field fails the whole load.
+  const core = SiteContentSchema.parse({ ...raw, pages: [], events: [] }) as SiteContent;
+  // Pages and events are per document, so one bad edit cannot take the whole site to the fallback.
+  const dbPages = parseEach("pages", PageSchema, raw.pages);
+  const seen = new Set<string>();
+  const uniquePages = dbPages.filter((p) => (seen.has(p.slug) ? false : (seen.add(p.slug), true)));
+  const completed = [...uniquePages, ...SEED.pages.filter((p) => !seen.has(p.slug))];
+  const slugOrder = new Map<string, number>(PAGE_SLUGS.map((s, i) => [s, i]));
+  completed.sort((a, b) => (slugOrder.get(a.slug) ?? 0) - (slugOrder.get(b.slug) ?? 0));
+  const seenEv = new Set<string>();
+  const evs = parseEach("events", EventSchema, raw.events).filter((e) => (seenEv.has(e.id) ? false : (seenEv.add(e.id), true)));
+  const content = SiteContentSchema.parse({ ...core, pages: completed, events: evs }) as SiteContent;
   return {
     ...content,
     zones: [...content.zones].sort(byOrder),

@@ -3,7 +3,7 @@ import { MongoClient, type Db } from "mongodb";
 import { SEED } from "../src/content/seed";
 import { COLLECTIONS, VALIDATION_OPTIONS, VALIDATORS } from "../src/server/db/validators";
 
-export type SeedCounts = { settings: number; zones: number; prices: number };
+export type SeedCounts = { settings: number; zones: number; prices: number; pages: number; events: number };
 
 /**
  * Settings fields added after the first launch. Each is set from the seed only where the live document lacks
@@ -13,13 +13,50 @@ export type SeedCounts = { settings: number; zones: number; prices: number };
 const SETTINGS_BACKFILL: Record<string, unknown> = {
   openLabel: SEED.settings.openLabel,
   "address.postalCode": SEED.settings.address.postalCode,
+  "address.landmark": SEED.settings.address.landmark,
+  paymentMethods: SEED.settings.paymentMethods,
+  houseRules: SEED.settings.houseRules,
 };
 
-async function backfillSettings(db: Db) {
-  const settings = db.collection(COLLECTIONS.settings);
-  for (const [field, value] of Object.entries(SETTINGS_BACKFILL)) {
-    await settings.updateOne({ _id: "site" as never, [field]: { $exists: false } }, { $set: { [field]: value } });
+/** Zone poses as shipped in phase 1. A zone still holding exactly these gets the current seed pose. */
+const PHASE1_POSES: Record<string, { cam: [number, number]; yaw: number; pitch: number; at: [number, number, number] | null }> = {
+  door: { cam: [3.45, 4.95], yaw: 30, pitch: -5, at: null },
+  ps5: { cam: [4.1, 2.55], yaw: -90, pitch: -12, at: [1.5, 1.0, 2.5] },
+  race: { cam: [4.35, 4.5], yaw: 0, pitch: -8, at: [4.3, 1.3, 1.2] },
+  games: { cam: [4.5, 4.3], yaw: 62, pitch: -12, at: [6.9, 1.0, 2.9] },
+  lib: { cam: [7.7, 3.7], yaw: 52, pitch: -7, at: [9.8, 1.2, 2.7] },
+  desk: { cam: [5.9, 2.1], yaw: 179, pitch: 0, at: [5.95, 1.3, 4.7] },
+};
+
+async function backfillZones(db: Db) {
+  const zones = db.collection(COLLECTIONS.zones);
+  for (const z of SEED.zones) {
+    if (z.pageSlug) {
+      await zones.updateOne({ _id: z.id as never, pageSlug: { $exists: false } }, { $set: { pageSlug: z.pageSlug } });
+    }
   }
+}
+
+/** Only a zone whose whole pose still equals the phase 1 value is moved; any owner edit keeps all four fields. */
+async function migrateZonePoses(db: Db) {
+  const zones = db.collection(COLLECTIONS.zones);
+  for (const z of SEED.zones) {
+    const p1 = PHASE1_POSES[z.id];
+    if (!p1) continue;
+    await zones.updateOne(
+      { _id: z.id as never, cam: p1.cam, yaw: p1.yaw, pitch: p1.pitch, at: p1.at },
+      { $set: { cam: z.cam, yaw: z.yaw, pitch: z.pitch, at: z.at } },
+    );
+  }
+}
+
+async function backfillSettings(db: Db) {
+  // One pipeline update fills every missing field together: the current validator requires them all, so
+  // setting them one at a time would be rejected while the document is still incomplete.
+  const fill = Object.fromEntries(
+    Object.entries(SETTINGS_BACKFILL).map(([field, value]) => [field, { $ifNull: ["$" + field, { $literal: value }] }]),
+  );
+  await db.collection(COLLECTIONS.settings).updateOne({ _id: "site" as never }, [{ $set: fill }]);
 }
 
 export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<SeedCounts> {
@@ -49,11 +86,15 @@ export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<
   }
 
   await backfillSettings(db);
+  await backfillZones(db);
+  await migrateZonePoses(db);
 
   return {
     settings: await db.collection(COLLECTIONS.settings).countDocuments(),
     zones: await db.collection(COLLECTIONS.zones).countDocuments(),
     prices: await db.collection(COLLECTIONS.prices).countDocuments(),
+    pages: await db.collection(COLLECTIONS.pages).countDocuments(),
+    events: await db.collection(COLLECTIONS.events).countDocuments(),
   };
 }
 
@@ -73,7 +114,7 @@ async function main() {
   try {
     await client.connect();
     const c = await seedDatabase(client.db(dbName), { ifEmpty: process.argv.includes("--if-empty") });
-    console.log(`settings ${c.settings}, zones ${c.zones}, prices ${c.prices}`);
+    console.log(`settings ${c.settings}, zones ${c.zones}, prices ${c.prices}, pages ${c.pages}, events ${c.events}`);
   } catch (e) {
     console.error(`seed failed (${e instanceof Error ? e.name : "error"})`);
     process.exitCode = 1;

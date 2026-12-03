@@ -3,6 +3,7 @@ import { SEED } from "../../src/content/seed";
 import { MongoClient } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedDatabase } from "../../scripts/seed";
+import { SiteContentSchema } from "../../src/content/schema";
 
 const uri = process.env.MONGODB_URI_TEST;
 
@@ -23,7 +24,7 @@ describe.skipIf(!uri)("seed (integration)", () => {
     const db = client.db(dbName);
     await seedDatabase(db, { ifEmpty: false });
     const counts = await seedDatabase(db, { ifEmpty: false });
-    expect(counts).toEqual({ settings: 1, zones: 6, prices: 6 });
+    expect(counts).toEqual({ settings: 1, zones: 6, prices: 6, pages: 7, events: 0 });
     expect(await db.collection("zones").countDocuments()).toBe(6);
   });
 
@@ -54,6 +55,82 @@ describe.skipIf(!uri)("seed (integration)", () => {
       await db.collection("settings").updateOne({ _id: "site" as never }, { $set: { openLabel: "Open now" } });
       await seedDatabase(db, { ifEmpty: true });
       expect((await db.collection("settings").findOne({ _id: "site" as never }))?.openLabel).toBe("Open now");
+    } finally {
+      await db.dropDatabase();
+    }
+  });
+
+  it("--if-empty upgrades a phase 1 database: backfills, adds pages, migrates only unedited poses", async () => {
+    const db = client.db(`${dbName}_p1`);
+    try {
+      // Phase 1 shape: no validators, no pages/events collections, old fields only.
+      const { paymentMethods: _pm, houseRules: _hr, ...s1 } = SEED.settings;
+      const { landmark: _l, ...a1 } = SEED.settings.address;
+      void [_pm, _hr, _l];
+      await db.createCollection("settings");
+      await db.createCollection("zones");
+      await db.createCollection("prices");
+      await db.collection("settings").insertOne({ _id: "site", ...s1, address: a1 } as never);
+      const P1: Record<string, { cam: number[]; yaw: number; pitch: number; at: number[] | null }> = {};
+      for (const z of SEED.zones) P1[z.id] = { cam: z.cam, yaw: z.yaw, pitch: z.pitch, at: z.at };
+      const zoneDocs = SEED.zones.map((z) => {
+        const { pageSlug: _ps, ...rest } = z;
+        void _ps;
+        return { _id: z.id, ...rest };
+      });
+      zoneDocs.find((z) => z._id === "ps5")!.title = "Owner title";
+      zoneDocs.find((z) => z._id === "race")!.cam = [9, 9] as [number, number];
+      await db.collection("zones").insertMany(zoneDocs as never[]);
+      await db.collection("prices").insertMany(SEED.prices.map((p) => ({ _id: p.id, ...p })) as never[]);
+
+      const counts = await seedDatabase(db, { ifEmpty: true });
+      expect(counts).toEqual({ settings: 1, zones: 6, prices: 6, pages: 7, events: 0 });
+      expect(await db.collection("pages").countDocuments()).toBe(7);
+      expect(await db.collection("events").countDocuments()).toBe(0);
+
+      const site = await db.collection("settings").findOne({ _id: "site" as never });
+      expect(site?.paymentMethods).toEqual(SEED.settings.paymentMethods);
+      expect(site?.houseRules).toEqual(SEED.settings.houseRules);
+      expect(site?.address.landmark).toBe(SEED.settings.address.landmark);
+
+      const zones = await db.collection("zones").find({}).toArray();
+      const raw = {
+        settings: (({ _id, ...r }) => (void _id, r))(site as unknown as { _id: unknown }),
+        zones: zones.map(({ _id, ...r }) => (void _id, r)),
+        prices: (await db.collection("prices").find({}).toArray()).map(({ _id, ...r }) => (void _id, r)),
+        pages: (await db.collection("pages").find({}).toArray()).map(({ _id, ...r }) => (void _id, r)),
+        events: [],
+      };
+      expect(SiteContentSchema.safeParse(raw).success).toBe(true);
+
+      const byId = (id: string) => zones.find((z) => z._id === (id as never))!;
+      expect(byId("ps5").title).toBe("Owner title");
+      // Owner-edited cam: all four pose fields kept.
+      const race = byId("race");
+      expect([race.cam, race.yaw, race.pitch, race.at]).toEqual([[9, 9], P1.race.yaw, P1.race.pitch, P1.race.at]);
+      // Unedited zones get the (current) seed poses and pageSlug.
+      for (const z of SEED.zones.filter((z) => z.id !== "race")) {
+        const d = byId(z.id);
+        expect([d.cam, d.yaw, d.pitch, d.at]).toEqual([z.cam, z.yaw, z.pitch, z.at]);
+        expect(d.pageSlug).toBe(z.pageSlug);
+      }
+
+      // Owner page edit survives another --if-empty run.
+      await db.collection("pages").updateOne({ _id: "visit" as never }, { $set: { heading: "Owner heading" } });
+      await seedDatabase(db, { ifEmpty: true });
+      expect((await db.collection("pages").findOne({ _id: "visit" as never }))?.heading).toBe("Owner heading");
+
+      // Validators accept good page/event docs and reject an event without endsAt.
+      await db.collection("pages").deleteOne({ _id: SEED.pages[0].slug as never });
+      await db.collection("pages").insertOne({ _id: SEED.pages[0].slug, ...SEED.pages[0] } as never);
+      const ev = {
+        _id: "e1", id: "e1", title: "Board game night", description: "Bring friends", price: "Free", published: true,
+        startsAt: "2027-01-10T18:00:00+05:30", endsAt: "2027-01-10T21:00:00+05:30",
+      };
+      await db.collection("events").insertOne(ev as never);
+      const { endsAt: _e, ...bad } = ev;
+      void _e;
+      await expect(db.collection("events").insertOne({ ...bad, _id: "e2", id: "e2" } as never)).rejects.toMatchObject({ code: 121 });
     } finally {
       await db.dropDatabase();
     }

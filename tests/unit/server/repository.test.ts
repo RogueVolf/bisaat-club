@@ -5,20 +5,21 @@ vi.mock("next/cache", () => ({ unstable_cache: <T,>(fn: T) => fn }));
 const getReadDb = vi.fn();
 vi.mock("@/server/db/client", () => ({ getReadDb: () => getReadDb() }));
 
-import { getSiteContent } from "@/server/content/repository";
+import { getSiteContent, pageFor } from "@/server/content/repository";
 import { assertTlsPolicy } from "@/server/db/tls";
 import { ConfigError, TlsPolicyError } from "@/server/errors";
 
-function fakeDb(zones: unknown[], pricesOverride?: unknown[]) {
+function fakeDb(zones: unknown[], pricesOverride?: unknown[], extra: Record<string, unknown[]> = {}) {
   const data: Record<string, unknown[]> = {
     settings: [{ _id: "site", ...SEED.settings }],
     zones,
     prices: pricesOverride ?? SEED.prices.map((p) => ({ _id: p.id, ...p })),
     pages: SEED.pages.map((p) => ({ _id: p.slug, ...p })),
     events: [],
+    ...extra,
   };
   return {
-    collection: (name: string) => ({ find: () => ({ toArray: async () => data[name] }) }),
+    collection: (name: string) => ({ find: () => ({ toArray: async () => data[name] ?? [] }) }),
   };
 }
 const seedZones = () => SEED.zones.map((z) => ({ _id: z.id, ...z }));
@@ -120,6 +121,55 @@ describe("getSiteContent", () => {
   it("falls back when prices are empty", async () => {
     getReadDb.mockResolvedValue(fakeDb(seedZones(), []));
     expect((await getSiteContent()).source).toBe("fallback");
+  });
+
+  const pageDocs = () => SEED.pages.map((p) => ({ _id: p.slug, ...p }));
+
+  it("uses SEED pages with source db when the pages collection is empty", async () => {
+    getReadDb.mockResolvedValue(fakeDb(seedZones(), undefined, { pages: [] }));
+    const r = await getSiteContent();
+    expect(r.source).toBe("db");
+    expect(r.content.pages).toEqual(SEED.pages);
+  });
+
+  it("takes an invalid page's slug from SEED and the rest from DB, warning with index and codes only", async () => {
+    const docs = pageDocs();
+    docs[1] = { ...docs[1], heading: 5 } as never;
+    docs[2] = { ...docs[2], heading: "Owner heading" } as never;
+    getReadDb.mockResolvedValue(fakeDb(seedZones(), undefined, { pages: docs }));
+    const r = await getSiteContent();
+    expect(r.source).toBe("db");
+    expect(pageFor(r.content, SEED.pages[1].slug)).toEqual(SEED.pages[1]);
+    expect(pageFor(r.content, SEED.pages[2].slug).heading).toBe("Owner heading");
+    expect(r.content.pages).toHaveLength(SEED.pages.length);
+    const line = warn.mock.calls.map((c: unknown[]) => String(c[0])).join("\n");
+    expect(line).toContain("pages.1");
+    expect(line).toContain("heading:invalid_type");
+    expect(line).not.toContain("5 ");
+  });
+
+  it("returns events [] when the events collection is missing", async () => {
+    const db = fakeDb(seedZones());
+    const base = db.collection;
+    db.collection = (n: string) => (n === "events" ? { find: () => ({ toArray: async () => [] }) } : base(n));
+    getReadDb.mockResolvedValue(db);
+    expect((await getSiteContent()).content.events).toEqual([]);
+  });
+
+  it("drops an invalid event, warning with its index only", async () => {
+    const good = {
+      _id: "e1", id: "e1", title: "Night", startsAt: "2027-01-10T18:00:00+05:30", endsAt: "2027-01-10T21:00:00+05:30",
+      description: "d", price: "Free", published: true,
+    };
+    const bad = { ...good, _id: "e2", id: "e2", title: "SECRET-TITLE", endsAt: undefined };
+    getReadDb.mockResolvedValue(fakeDb(seedZones(), undefined, { events: [good, bad] }));
+    const r = await getSiteContent();
+    expect(r.source).toBe("db");
+    expect(r.content.events.map((e) => e.id)).toEqual(["e1"]);
+    const line = warn.mock.calls.map((c: unknown[]) => String(c[0])).join("\n");
+    expect(line).toContain("events.1");
+    expect(line).not.toContain("SECRET-TITLE");
+    expect(line).not.toContain("e2");
   });
 
   it("returns DB content when valid", async () => {
