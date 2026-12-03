@@ -9,7 +9,8 @@ html:has(#stage),html:has(#stage) body,html:has(#lost),html:has(#lost) body{heig
 #stage{position:fixed;inset:0;display:grid;grid-template:"top" auto "view" minmax(0,1fr) "sheet" auto / minmax(0,1fr)}
 #top{grid-area:top;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:58px;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 env(safe-area-inset-left);background:var(--ink)}
 #brand{height:42px;width:168px;display:block;flex:none}
-#home{display:block;flex:none}
+/* Logo link on inner pages: a 44px tap target, no taller than the header row */
+#home{display:flex;align-items:center;min-height:44px;flex:none}
 #right{display:flex;align-items:center;gap:10px;min-width:0}
 #open{min-width:0;text-align:right;font-size:12px;line-height:1.35;color:var(--cream)}
 #open b{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
@@ -45,7 +46,7 @@ html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
 #more[hidden]+#find{justify-content:center;text-align:center}
 #nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:15px;line-height:1.5}
 /* Small iPhones (SE, mini): tighten the sheet so the room keeps most of the screen */
-@media (max-height:740px){ #copy{min-height:124px} #title{font-size:26px} #rule{margin-top:8px;height:3px} #body{margin-top:8px;font-size:14px} #price{font-size:13px} #next,#book{min-height:48px} #find{min-height:44px} #top{min-height:52px} #brand{height:36px;width:144px} }
+@media (max-height:740px){ #copy{min-height:124px} #title{font-size:26px} #rule{margin-top:8px;height:3px} #body{margin-top:8px;font-size:14px} #price{font-size:13px} #next,#book{min-height:48px} #more,#find{min-height:44px} #top{min-height:52px} #brand{height:36px;width:144px} }
 /* Narrow phones: smaller logo and tighter gaps so the status, toggle and menu button fit beside it */
 @media (max-width:429px){ #top{gap:4px} #right{gap:6px} #brand{height:34px;width:136px} #open b{letter-spacing:.06em} }
 @media (max-width:350px){ #open span{display:none} #actions{grid-template-columns:104px minmax(0,1fr)} #brand{height:30px;width:120px} #links{gap:10px} #more,#find{font-size:12px;line-height:1.2} }

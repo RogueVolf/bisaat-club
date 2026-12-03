@@ -1,7 +1,7 @@
 import type { SiteContent, Zone } from "@/content/schema";
 import type { CameraState, RoomRenderer } from "@/scene/types";
 import { moreLabel } from "@/content/format";
-import { parseDeepLink } from "./deep-link";
+import { initialMode, parseDeepLink, readStoredMode, storeMode } from "./deep-link";
 import { needsFrame, resolutionStep, spotDom, spotWrites, type SpotCache } from "./frame";
 import { placeHotspots } from "./hotspots";
 import { EYE } from "./math";
@@ -60,9 +60,10 @@ export function startWalkthrough(root: HTMLElement, content: SiteContent, render
   let day = 1, dayTarget = 1;
   function setMode(night: boolean, instant?: boolean) { html.dataset.mode = night ? 'night' : 'day'; dayTarget = night ? 0 : 1; if (instant) day = dayTarget; invalidate(); }
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  setMode(!!(mq && mq.matches), true);
-  if (mq && typeof mq.addEventListener === 'function') on<MediaQueryListEvent>(mq, 'change', function (e) { setMode(e.matches); });
-  on(modeBtn, 'click', function () { setMode(html.dataset.mode !== 'night'); });
+  /* Same start as the pre-paint script: a stored choice beats the system scheme (the deep link is applied below) */
+  setMode(initialMode(null, readStoredMode(), !!(mq && mq.matches)) === 'night', true);
+  if (mq && typeof mq.addEventListener === 'function') on<MediaQueryListEvent>(mq, 'change', function (e) { if (!readStoredMode()) setMode(e.matches); });
+  on(modeBtn, 'click', function () { const night = html.dataset.mode !== 'night'; setMode(night); storeMode(night ? 'night' : 'day'); });
 
   /* ---------- Camera ---------- */
   const cam = { x: start.cam[0], z: start.cam[1], yaw: start.yaw, pitch: start.pitch, bob: 0 };

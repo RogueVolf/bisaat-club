@@ -1,25 +1,30 @@
 "use client";
 
 import { useEffect } from "react";
+import { readStoredMode, storeMode } from "@/walkthrough/deep-link";
 
 /**
  * Day/evening toggle. On the homepage the walk-through controller wires it, because it also relights the
- * room. On inner pages (`standalone`) it flips `html[data-mode]` itself and follows the system setting,
- * the same rules as the controller; the pre-paint script in the layout sets the first value.
+ * room. On inner pages (`standalone`) it flips `html[data-mode]` itself and remembers the choice; system
+ * scheme changes apply only while nothing is stored. The pre-paint script in the layout sets the first value.
  */
 export function ModeToggle({ standalone = false }: { standalone?: boolean }) {
   useEffect(() => {
     if (!standalone || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (typeof mq.addEventListener !== "function") return;
+    // The system scheme only applies while the visitor has not picked a mode themselves
     const onChange = (e: MediaQueryListEvent) => {
-      document.documentElement.dataset.mode = e.matches ? "night" : "day";
+      if (!readStoredMode()) document.documentElement.dataset.mode = e.matches ? "night" : "day";
     };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, [standalone]);
   const toggle = () => {
     const html = document.documentElement;
-    html.dataset.mode = html.dataset.mode === "night" ? "day" : "night";
+    const mode = html.dataset.mode === "night" ? "day" : "night";
+    html.dataset.mode = mode;
+    storeMode(mode);
   };
   return (
     <button id="mode" type="button" aria-label="Switch between day and evening lighting" onClick={standalone ? toggle : undefined}>

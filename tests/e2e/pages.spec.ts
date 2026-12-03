@@ -40,7 +40,7 @@ test("the zone card links to the zone's page after Next room", async ({ page }) 
   await expect(more).toHaveText("More about PS5 corner →");
 });
 
-for (const width of [320, 375]) {
+for (const width of [320, 375, 390]) {
   test(`the homepage header fits a ${width}px wide phone`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await page.goto("/");
@@ -56,3 +56,24 @@ for (const width of [320, 375]) {
     expect(open!.x + open!.width).toBeLessThanOrEqual(mode!.x + 0.5);
   });
 }
+
+test("a day/night choice made on the homepage is remembered, and a deep link still wins", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "day");
+  await page.locator("#mode").tap();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "night");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "night");
+  await page.goto("/#lib-day");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "day");
+  await expect(page.locator("#title")).toHaveText("Reading room");
+});
+
+test("header buttons and the zone link are at least 44px tall", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#next").tap();
+  await expect(page.locator("#more")).toBeVisible();
+  for (const id of ["#mode", "#menubtn", "#more"]) expect((await page.locator(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});

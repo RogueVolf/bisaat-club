@@ -12,13 +12,41 @@ export function parseDeepLink(hash: string, zoneIds: string[]): DeepLink {
   return { zone, mode };
 }
 
+export type Mode = "day" | "night";
+/** localStorage key holding the visitor's explicit day/night choice (made with the #mode button). */
+export const MODE_KEY = "bisaat-mode";
+
+/** Starting mode, everywhere: a `#...-night` / `#...-day` link, else the stored choice, else the system scheme. */
+export function initialMode(link: Mode | null, stored: Mode | null, prefersDark: boolean): Mode {
+  return link ?? stored ?? (prefersDark ? "night" : "day");
+}
+
+/** The stored choice, or null when there is none, it is not "day"/"night", or storage is blocked. */
+export function readStoredMode(): Mode | null {
+  try {
+    const v = localStorage.getItem(MODE_KEY);
+    return v === "night" || v === "day" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeMode(mode: Mode): void {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // private mode or blocked storage: the choice just is not remembered
+  }
+}
+
 /**
  * Inline <head> script (layout.tsx) that sets `html[data-mode]` before first paint, with the same rules
- * the controller applies at start: a `#...-night` / `#...-day` link (as in parseDeepLink), else the
+ * as initialMode: a `#...-night` / `#...-day` link (as in parseDeepLink), else the stored choice, else
  * prefers-color-scheme. Without it a dark-mode phone painted the cream sheet, then faded to ink.
- * Kept in sync with parseDeepLink by tests/unit/walkthrough/deep-link.test.ts, which runs both on the same cases.
+ * Kept in sync with parseDeepLink and initialMode by tests/unit/walkthrough/deep-link.test.ts.
  */
 export const MODE_BOOT_SCRIPT =
-  "try{var p=(location.hash||'').slice(1).split('-');" +
+  "try{var p=(location.hash||'').slice(1).split('-'),s;try{s=localStorage.getItem('" + MODE_KEY + "')}catch(e){}" +
   "document.documentElement.dataset.mode=p.indexOf('night')>=0?'night':p.indexOf('day')>=0?'day':" +
+  "s=='night'||s=='day'?s:" +
   "window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'}catch(e){}";

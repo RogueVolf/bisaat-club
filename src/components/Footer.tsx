@@ -4,7 +4,7 @@ import { PAGE_LINKS } from "@/content/pages";
 
 export function Footer({ settings }: { settings: Settings }) {
   const { address: a } = settings;
-  const place = [a.line1, a.street, a.locality, a.postalCode ? `${a.city} ${a.postalCode}` : a.city].join(", ");
+  const place = [a.line1, a.street, a.locality, [a.city, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
     <footer id="foot">
       <nav aria-label="All pages">
