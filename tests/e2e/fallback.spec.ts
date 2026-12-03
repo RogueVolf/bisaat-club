@@ -17,3 +17,13 @@ test("/api/content reports the fallback source", async ({ request }) => {
   expect(res.status()).toBe(200);
   expect(await res.text()).toContain('"source":"fallback"');
 });
+
+test("with the database unreachable the inner pages render from the bundled seed", async ({ page }) => {
+  for (const p of SEED.pages) {
+    const res = await page.goto(`/${p.slug}`);
+    expect(res!.status()).toBe(200);
+    await expect(page.locator("h1")).toHaveText(p.heading);
+  }
+  await page.goto("/prices");
+  await expect(page.locator("#page table")).toContainText("₹300");
+});

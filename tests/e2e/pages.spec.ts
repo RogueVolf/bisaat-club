@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { PAGE_SLUGS } from "../../src/content/pages";
+import { SEED } from "../../src/content/seed";
 
 test("menu button opens the page menu; Escape closes it and returns focus", async ({ page }) => {
   await page.goto("/");
@@ -21,8 +23,7 @@ test("the close button closes the menu and returns focus", async ({ page }) => {
   await expect(page.locator("#menubtn")).toBeFocused();
 });
 
-// Unfixed in Task 4, which adds the inner page routes.
-test.fixme("the fourth menu link goes to the prices page", async ({ page }) => {
+test("the fourth menu link goes to the prices page", async ({ page }) => {
   await page.goto("/");
   await page.locator("#menubtn").tap();
   await page.locator("dialog#menu a").nth(3).tap();
@@ -76,4 +77,77 @@ test("header buttons and the zone link are at least 44px tall", async ({ page })
   await page.locator("#next").tap();
   await expect(page.locator("#more")).toBeVisible();
   for (const id of ["#mode", "#menubtn", "#more"]) expect((await page.locator(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+for (const slug of PAGE_SLUGS) {
+  test(`/${slug} renders its heading`, async ({ page }) => {
+    const res = await page.goto(`/${slug}`);
+    expect(res!.status()).toBe(200);
+    await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === slug)!.heading);
+    await expect(page).toHaveTitle(SEED.pages.find((p) => p.slug === slug)!.title);
+  });
+}
+
+test("/visit shows the landmark, payment and the stairs", async ({ page }) => {
+  await page.goto("/visit");
+  const main = page.locator("#page");
+  await expect(main).toContainText("Kunafa World");
+  await expect(main).toContainText("UPI");
+  await expect(main).toContainText("stairs");
+  const summaries = page.locator("#page summary");
+  await expect(summaries).toHaveCount(SEED.pages.find((p) => p.slug === "visit")!.faq!.length);
+  for (const s of await summaries.all()) expect((await s.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("/prices shows the rates", async ({ page }) => {
+  await page.goto("/prices");
+  await expect(page.locator("#page table")).toContainText("₹300");
+});
+
+test("/events points to Instagram when the calendar is empty", async ({ page }) => {
+  await page.goto("/events");
+  await expect(page.locator("#page")).toContainText("Nothing on the calendar yet. Follow @bisaatclub for what's coming.");
+  await expect(page.locator("#page .noevents a")).toHaveAttribute("href", "https://www.instagram.com/bisaatclub");
+});
+
+for (const path of ["/nope", "/Prices", "/prices/x"]) {
+  test(`${path} is a 404`, async ({ request }) => {
+    expect((await request.get(path)).status()).toBe(404);
+  });
+}
+
+test("/admin is still forbidden", async ({ request }) => {
+  expect((await request.get("/admin")).status()).toBe(403);
+});
+
+test("an inner page scrolls", async ({ page }) => {
+  await page.goto("/visit");
+  const tall = await page.evaluate(() => document.scrollingElement!.scrollHeight > window.innerHeight);
+  expect(tall).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("the inner-page logo link is at least 44px tall", async ({ page }) => {
+  await page.goto("/sim-racing");
+  expect((await page.locator("#home").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+for (const width of [320, 375]) {
+  test(`/prices has no sideways scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto("/prices");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const table = (await page.locator("#page table").boundingBox())!;
+    expect(table.x + table.width).toBeLessThanOrEqual(width);
+  });
+}
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("/third-space has footer links to all seven pages", async ({ page }) => {
+    await page.goto("/third-space");
+    await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "third-space")!.heading);
+    for (const slug of PAGE_SLUGS) await expect(page.locator(`#foot a[href="/${slug}"]`)).toHaveCount(1);
+  });
 });

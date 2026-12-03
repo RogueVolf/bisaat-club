@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { EventList } from "@/components/blocks/EventList";
+import { Faq } from "@/components/blocks/Faq";
+import { HoursAndAddress } from "@/components/blocks/HoursAndAddress";
+import { HouseRules } from "@/components/blocks/HouseRules";
+import { PriceTable } from "@/components/blocks/PriceTable";
+import { Prose } from "@/components/blocks/Prose";
+import { ZoneList } from "@/components/blocks/ZoneList";
+import { PageShell } from "@/components/PageShell";
+import { upcomingEvents } from "@/content/events";
+import { formatOpensLabel, isOpen } from "@/content/format";
+import { PAGE_SLUGS, type PageSlug } from "@/content/pages";
+import type { SiteContent } from "@/content/schema";
+import { getSiteContent, pageFor } from "@/server/content/repository";
+
+type Props = { params: Promise<{ slug: string }> };
+
+/** Exact, case-sensitive match: "/Prices" is a 404, not the prices page. */
+function asSlug(slug: string): PageSlug {
+  if (!(PAGE_SLUGS as readonly string[]).includes(slug)) notFound();
+  return slug as PageSlug;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const slug = asSlug((await params).slug);
+  const { content } = await getSiteContent();
+  const page = pageFor(content, slug);
+  return {
+    title: page.title,
+    description: page.description,
+    alternates: { canonical: `/${slug}` },
+    // Replaces the layout's openGraph object wholesale, so the shared fields are repeated here.
+    openGraph: {
+      type: "website",
+      siteName: "Bisaat Club",
+      locale: "en_IN",
+      title: page.title,
+      description: page.description,
+      url: `/${slug}`,
+    },
+  };
+}
+
+/** The data-driven blocks each page shows after its intro. */
+function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; now: number }) {
+  const { settings, prices } = content;
+  switch (slug) {
+    case "sim-racing":
+      return <PriceTable prices={prices} ids={["ps5-sim", "xbox-sim"]} />;
+    case "third-space":
+      return (
+        <>
+          <HouseRules rules={settings.houseRules} />
+          <PriceTable prices={prices} ids={["chill-pass", "library"]} />
+        </>
+      );
+    case "whats-here":
+      return <ZoneList zones={content.zones} current={slug} />;
+    case "prices":
+      return <PriceTable prices={prices} paymentMethods={settings.paymentMethods} />;
+    case "library":
+      return <PriceTable prices={prices} ids={["library"]} />;
+    case "events":
+      return <EventList events={upcomingEvents(content.events, now)} settings={settings} />;
+    case "visit":
+      return null; // after the sections: the visit copy points "below" to the address and rules
+  }
+}
+
+export default async function InnerPage({ params }: Props) {
+  const slug = asSlug((await params).slug);
+  const { content } = await getSiteContent();
+  const page = pageFor(content, slug);
+  const { settings } = content;
+  // Server component, rendered per request: the current time is the point, not a purity bug.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  return (
+    <PageShell settings={settings}>
+      <h1>{page.heading}</h1>
+      {isOpen(settings.openingAt, now) ? null : (
+        <p className="opens">{formatOpensLabel(settings.openingAt, settings.timezone)}</p>
+      )}
+      <Prose text={page.intro} />
+      <Blocks slug={slug} content={content} now={now} />
+      {page.sections.map((s) => (
+        <section key={s.heading}>
+          <h2>{s.heading}</h2>
+          <Prose text={s.body} />
+        </section>
+      ))}
+      {slug === "visit" ? (
+        <>
+          <HoursAndAddress settings={settings} />
+          <HouseRules rules={settings.houseRules} />
+        </>
+      ) : null}
+      {page.faq?.length ? <Faq items={page.faq} /> : null}
+    </PageShell>
+  );
+}
