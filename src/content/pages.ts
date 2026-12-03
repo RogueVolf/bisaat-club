@@ -15,3 +15,10 @@ export const PAGE_LINKS: { slug: PageSlug; label: string }[] = [
   { slug: "events", label: "Events" },
   { slug: "visit", label: "Visit" },
 ];
+
+const BRAND = "Bisaat Club";
+
+/** The <title> for an inner page: its own title, naming the brand once. */
+export function pageTitle(title: string): string {
+  return title.includes(BRAND) ? title : `${title} · ${BRAND}`;
+}

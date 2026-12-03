@@ -70,6 +70,16 @@ describe("page shell", () => {
     expect(h).toMatch(/<a[^>]*href="\/"[^>]*><img[^>]*id="brand"/);
     expect(h).toMatch(new RegExp(`<a[^>]*href="${settings.bookingUrl}"[^>]*>${settings.bookingLabel}</a>`));
   });
+  const cta = (bookingUrl: string) =>
+    renderToStaticMarkup(<PageShell settings={{ ...settings, bookingUrl }}>x</PageShell>).match(/<a class="cta"[^>]*>/)![0];
+  it("opens an https booking link in a new tab", () => {
+    expect(cta("https://wa.me/919945205694")).toContain('target="_blank"');
+    expect(cta("https://wa.me/919945205694")).toContain('rel="noopener"');
+  });
+  it("keeps a non-https booking link (tel:, mailto:) in the same tab", () => {
+    expect(cta("tel:+919945205694")).not.toContain("target=");
+    expect(cta("tel:+919945205694")).not.toContain("rel=");
+  });
 });
 
 describe("zone link in the sheet", () => {

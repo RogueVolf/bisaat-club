@@ -9,7 +9,11 @@ export function PageShell({ settings, children }: { settings: Settings; children
       <Header settings={settings} home={false} />
       <main id="page">
         {children}
-        <a className="cta" target="_blank" rel="noopener" href={settings.bookingUrl}>
+        <a
+          className="cta"
+          href={settings.bookingUrl}
+          {...(settings.bookingUrl.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}
+        >
           {settings.bookingLabel}
         </a>
       </main>

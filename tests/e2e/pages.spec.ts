@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PAGE_SLUGS } from "../../src/content/pages";
+import { PAGE_SLUGS, pageTitle } from "../../src/content/pages";
 import { SEED } from "../../src/content/seed";
 
 test("menu button opens the page menu; Escape closes it and returns focus", async ({ page }) => {
@@ -85,7 +85,7 @@ for (const slug of PAGE_SLUGS) {
     const res = await page.goto(`/${slug}`);
     expect(res!.status()).toBe(200);
     await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === slug)!.heading);
-    await expect(page).toHaveTitle(SEED.pages.find((p) => p.slug === slug)!.title);
+    await expect(page).toHaveTitle(pageTitle(SEED.pages.find((p) => p.slug === slug)!.title));
   });
 }
 
@@ -151,4 +151,13 @@ test.describe("without JavaScript", () => {
     await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "third-space")!.heading);
     for (const slug of PAGE_SLUGS) await expect(page.locator(`#foot a[href="/${slug}"]`)).toHaveCount(1);
   });
+});
+
+test("a trailing slash redirects to the page, never a server error", async ({ page }) => {
+  const statuses: number[] = [];
+  page.on("response", (r) => statuses.push(r.status()));
+  const res = await page.goto("/whats-here/");
+  expect(res!.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe("/whats-here");
+  expect(statuses.filter((s) => s >= 500)).toEqual([]);
 });

@@ -3,8 +3,8 @@ export function HouseRules({ rules }: { rules: string[] }) {
     <section className="rules" aria-labelledby="rules-h">
       <h2 id="rules-h">House rules</h2>
       <ul>
-        {rules.map((r) => (
-          <li key={r}>{r}</li>
+        {rules.map((r, i) => (
+          <li key={i}>{r}</li>
         ))}
       </ul>
     </section>

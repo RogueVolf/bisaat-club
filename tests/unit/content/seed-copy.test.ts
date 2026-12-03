@@ -23,6 +23,10 @@ describe("seed page copy", () => {
       expect(text, where).not.toMatch(/\b\d{1,2}(:\d\d)?\s?(AM|PM)\b/i);
       expect(text, where).not.toMatch(/\b\d{1,2}:\d\d\b/);
       expect(text, where).not.toContain("Coles Road");
+      expect(text, where).not.toContain("Gold Mani");
+      // Payment comes from settings.paymentMethods; the booking channel from settings.bookingLabel.
+      expect(text, where).not.toMatch(/\bcards?\b/i);
+      expect(text, where).not.toMatch(/whatsapp/i);
     }
   });
 });

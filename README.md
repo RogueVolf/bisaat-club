@@ -150,6 +150,8 @@ tests/              unit, integration and e2e
 docs/security.md    protection policies as implemented
 ```
 
+The day/night choice is remembered in the browser's `localStorage` under the key `bisaat-mode` (`day` or `night`): no personal data and no cookie.
+
 ### Swapping the scene (photos or a modelled room)
 
 `src/scene/types.ts` defines `RoomRenderer`: `init(canvas, opts)` (return `false` if unsupported), `resize`, `render(camera, day)`, `project(worldPoint)` and `dispose`. Today's implementation is `src/scene/procedural/` (geometry, shader, renderer). The walk-through controller only talks to this interface, so to use 360 degree photos or a modelled scene, write another `RoomRenderer` and pass it to `startWalkthrough` in `src/components/Walkthrough.tsx` in place of `createProceduralRenderer()`. Camera poses and hotspot positions come from zone data (`cam`, `yaw`, `pitch`, `at`), so a new renderer must honour the same coordinate system, or the zone data be updated.

@@ -12,7 +12,7 @@ import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
 import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
-import { PAGE_LINKS, PAGE_SLUGS, type PageSlug } from "@/content/pages";
+import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
 import { siteUrl } from "@/server/site-url";
@@ -29,8 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = asSlug((await params).slug);
   const { content } = await getSiteContent();
   const page = pageFor(content, slug);
+  const title = pageTitle(page.title);
   return {
-    title: page.title,
+    title,
     description: page.description,
     alternates: { canonical: `/${slug}` },
     // Replaces the layout's openGraph object wholesale, so the shared fields are repeated here.
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "website",
       siteName: "Bisaat Club",
       locale: "en_IN",
-      title: page.title,
+      title,
       description: page.description,
       url: `/${slug}`,
     },
@@ -95,8 +96,9 @@ export default async function InnerPage({ params }: Props) {
       <OpensLine settings={settings} now={now} />
       <Prose text={page.intro} />
       <Blocks slug={slug} content={content} now={now} />
-      {page.sections.map((s) => (
-        <section key={s.heading}>
+      {page.sections.map((s, i) => (
+        // Index keys: headings are owner-edited text and may repeat.
+        <section key={i}>
           <h2>{s.heading}</h2>
           <Prose text={s.body} />
         </section>

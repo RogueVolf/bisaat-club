@@ -115,7 +115,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Reception",
-          body: "Walk up, pick a zone and settle in, or book ahead on WhatsApp. The price list has what each corner costs.",
+          body: "Walk up, pick a zone and settle in, or book ahead with the button at the end of this page. The price list has what each corner costs.",
         },
       ],
     },
@@ -136,14 +136,14 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Prices and booking",
-          body: "Rigs are charged by the hour, with weekday and weekend rates. The price list shows both rates for the PS5 and Xbox rigs. To fix a time, book ahead on WhatsApp.",
+          body: "Rigs are charged by the hour, with weekday and weekend rates. The prices above show both rates for the PS5 and Xbox rigs. To fix a time, book ahead with the button below.",
         },
       ],
     },
     {
       slug: "third-space",
       title: "A third space in Bangalore: play, read and stay, no laptops",
-      description: "Bisaat Club is a third space in Frazer Town, Bangalore. Board games, PS5, a free library and one rule: no laptops. Stay as long as you like.",
+      description: "Bisaat Club is a third space in Frazer Town, Bangalore. Board games, PS5, a free library and no laptops. Stay as long as you like.",
       heading: "A third space in Frazer Town",
       intro: "A third space is somewhere that is neither home nor work, where you can simply be around other people. Bisaat Club is ours: a place to hang out in Bangalore without a laptop in sight.",
       sections: [
@@ -152,12 +152,12 @@ export const SEED: SiteContent = {
           body: "Stay as long as you like. Pick a table and settle in with friends, or on your own.",
         },
         {
-          heading: "One rule: no laptops",
-          body: "Laptops are not allowed, so the room is for games, books and company. The house rules on the visit page cover the rest.",
+          heading: "No laptops",
+          body: "Laptops are not allowed, so the room is for games, books and company. The full house rules are listed above.",
         },
         {
           heading: "Board games and the chill-zone pass",
-          body: "The chill zone is where the board games live. A chill-zone pass covers 30 days, and it is free for anyone who books gaming. See the price list for the details.",
+          body: "The chill zone is where the board games live. A chill-zone pass covers 30 days, and it is free for anyone who books gaming. The prices above have the details.",
         },
         {
           heading: "A library on the floor",
@@ -174,7 +174,7 @@ export const SEED: SiteContent = {
       sections: [
         {
           heading: "How it works",
-          body: "Gaming is charged by the hour. Weekday and weekend rates can differ, and the list below shows both side by side.",
+          body: "Gaming is charged by the hour. Weekday and weekend rates can differ, and the list above shows both side by side.",
         },
         {
           heading: "Student Hour and the chill-zone pass",
@@ -182,7 +182,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "The library is free",
-          body: "Reading is always free. Payment details are on the visit page.",
+          body: "Reading is always free. The ways to pay are listed under the prices above.",
         },
       ],
     },
@@ -221,7 +221,7 @@ export const SEED: SiteContent = {
       title: "Visit Bisaat Club: address, hours and how to get here",
       description: "How to reach Bisaat Club in Frazer Town, Bangalore: address, landmark, hours, parking, payment and house rules. Walk-ins welcome.",
       heading: "Visit Bisaat Club",
-      intro: "We are on the 5th floor of Gold Mani Business Centre in Frazer Town, Bangalore. Walk-ins are welcome, and the details below should get you through the door.",
+      intro: "We are in Frazer Town, Bangalore, and the full address is further down this page. Walk-ins are welcome, and the details below should get you through the door.",
       sections: [
         {
           heading: "Getting here",
@@ -233,13 +233,13 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Paying and house rules",
-          body: "We take the payment methods listed below, and no cards. The house rules are listed too, and they are there to keep the space pleasant for everyone.",
+          body: "We take the payment methods listed below. The house rules are listed too, and they are there to keep the space pleasant for everyone.",
         },
       ],
       faq: [
         {
           question: "Do I need to book?",
-          answer: "No, walk-ins are welcome. Booking ahead is appreciated for a smooth visit, especially at weekends. You can book on WhatsApp.",
+          answer: "No, walk-ins are welcome. Booking ahead is appreciated for a smooth visit, especially at weekends. You can book ahead with the button below.",
         },
         {
           question: "How early should I arrive for a booking?",
