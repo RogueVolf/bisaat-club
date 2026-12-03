@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { PAGE_SLUGS, pageTitle } from "../../src/content/pages";
 import { SEED } from "../../src/content/seed";
 
@@ -160,4 +160,80 @@ test("a trailing slash redirects to the page, never a server error", async ({ pa
   expect(res!.status()).toBe(200);
   expect(new URL(page.url()).pathname).toBe("/whats-here");
   expect(statuses.filter((s) => s >= 500)).toEqual([]);
+});
+
+/**
+ * Taps `link` and returns how long, in the page's own clock, the h1 took to read `heading` after the tap,
+ * plus every request to `path` the browser made after the tap.
+ */
+async function tapAndTime(page: Page, link: Locator, path: string, heading: string) {
+  await page.evaluate((heading) => {
+    const w = window as unknown as { __tap?: number; __shown?: number };
+    document.addEventListener("click", () => (w.__tap ??= performance.now()), { capture: true, once: true });
+    const check = () => {
+      if (w.__shown === undefined && document.querySelector("h1")?.textContent === heading) w.__shown = performance.now();
+    };
+    new MutationObserver(check).observe(document, { subtree: true, childList: true, characterData: true });
+  }, heading);
+  const after: string[] = [];
+  const onRequest = (r: Request) => {
+    if (new URL(r.url()).pathname === path) after.push(`${r.resourceType()} ${r.url()}`);
+  };
+  page.on("request", onRequest);
+  await link.tap();
+  await expect(page.locator("h1")).toHaveText(heading);
+  page.off("request", onRequest);
+  const ms = await page.evaluate(() => {
+    const w = window as unknown as { __tap: number; __shown: number };
+    return w.__shown - w.__tap;
+  });
+  return { ms, after };
+}
+
+/** Waits for the page to go quiet, then two more seconds: the background prefetch runs when the page is idle. */
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(2000);
+}
+
+const headingOf = (slug: string) => SEED.pages.find((p) => p.slug === slug)!.heading;
+
+test("after the homepage settles, a menu tap shows Prices at once, with no request to the server", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  await page.locator("#menubtn").tap();
+  const { ms, after } = await tapAndTime(page, page.locator("dialog#menu").getByRole("link", { name: "Prices" }), "/prices", headingOf("prices"));
+  console.log(`tap → Prices heading: ${ms.toFixed(0)} ms`);
+  expect(after).toEqual([]);
+  expect(ms).toBeLessThan(300);
+});
+
+test("after /visit settles, the footer Library link shows the page at once, with no request to the server", async ({ page }) => {
+  await page.goto("/visit");
+  await settle(page);
+  const { ms, after } = await tapAndTime(page, page.locator("#foot").getByRole("link", { name: "Library" }), "/library", headingOf("library"));
+  console.log(`tap → Library heading: ${ms.toFixed(0)} ms`);
+  expect(after).toEqual([]);
+  expect(ms).toBeLessThan(300);
+});
+
+test("an early tap shows the loading state before the page arrives", async ({ page }) => {
+  await page.route("**/prices*", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.locator("#menubtn").tap();
+  await page.locator("dialog#menu").getByRole("link", { name: "Prices" }).tap();
+  const busy = page.locator('[aria-busy="true"]');
+  await expect(busy).toBeVisible({ timeout: 1000 });
+  await expect(busy).toContainText("Loading");
+  await expect(page.locator("h1")).not.toHaveText(headingOf("prices"));
+  const bar = (await busy.locator(".h1bar").boundingBox())!;
+  await expect(page.locator("h1")).toHaveText(headingOf("prices"));
+  await expect(busy).toHaveCount(0);
+  // The heading lands where its placeholder bar was
+  const h1 = (await page.locator("h1").boundingBox())!;
+  expect(Math.abs(h1.y - bar.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(h1.x - bar.x)).toBeLessThanOrEqual(1);
 });

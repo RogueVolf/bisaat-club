@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PAGE_LINKS } from "@/content/pages";
+import { PendingPage } from "./PendingPage";
 
 /**
  * The page menu, server-rendered so its links are in the HTML for crawlers and no-JS visitors.
@@ -20,7 +21,10 @@ export function Menu() {
         <ul>
           {PAGE_LINKS.map(({ slug, label }) => (
             <li key={slug}>
-              <Link href={`/${slug}`}>{label}</Link>
+              <Link href={`/${slug}`}>
+                {label}
+                <PendingPage />
+              </Link>
             </li>
           ))}
         </ul>

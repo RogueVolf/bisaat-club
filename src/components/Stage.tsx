@@ -1,5 +1,6 @@
 import type { SiteContent } from "@/content/schema";
 import { Header } from "./Header";
+import { PrefetchPages } from "./PrefetchPages";
 import { Sheet } from "./Sheet";
 import Walkthrough from "./Walkthrough";
 
@@ -24,6 +25,7 @@ export function Stage({ content }: { content: SiteContent }) {
       </div>
       <Sheet zone={first} settings={content.settings} />
       <Walkthrough content={{ zones: content.zones }} />
+      <PrefetchPages />
     </div>
   );
 }

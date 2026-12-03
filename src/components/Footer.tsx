@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Settings } from "@/content/schema";
 import { PAGE_LINKS } from "@/content/pages";
+import { PendingPage } from "./PendingPage";
 
 export function Footer({ settings }: { settings: Settings }) {
   const { address: a } = settings;
@@ -14,7 +15,10 @@ export function Footer({ settings }: { settings: Settings }) {
           </li>
           {PAGE_LINKS.map(({ slug, label }) => (
             <li key={slug}>
-              <Link href={`/${slug}`}>{label}</Link>
+              <Link href={`/${slug}`}>
+                {label}
+                <PendingPage />
+              </Link>
             </li>
           ))}
         </ul>

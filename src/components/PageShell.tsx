@@ -1,6 +1,7 @@
 import type { Settings } from "@/content/schema";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
+import { PrefetchPages } from "./PrefetchPages";
 
 /** Layout for the inner pages: ink header (logo links home), readable text on the sheet colour, booking, footer. */
 export function PageShell({ settings, children }: { settings: Settings; children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export function PageShell({ settings, children }: { settings: Settings; children
         </a>
       </main>
       <Footer settings={settings} />
+      <PrefetchPages />
     </div>
   );
 }

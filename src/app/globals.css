@@ -138,3 +138,13 @@ html[data-mode="night"] #page .opens{background:var(--amber);color:var(--ink)}
 #page details[open] summary::after{content:"−"}
 #page summary:focus-visible,#page a:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 #page details>p{margin:0 0 14px}
+/* Loading state ([slug]/loading.tsx, and PendingPage before anything is prefetched). The h1 bar takes the h1's exact box, so the heading does not move when the page arrives */
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.pending{min-height:60dvh}
+.pending .bar{height:1em;margin:0 0 12px;border-radius:6px;background:color-mix(in srgb,var(--text) 12%,transparent)}
+.pending .h1bar{width:70%;height:calc(34px * 1.08);background:color-mix(in srgb,var(--head) 16%,transparent)}
+.pending .short{width:55%}
+@media (prefers-reduced-motion:no-preference){ .pending .bar{animation:pending 1.2s ease-in-out infinite alternate} }
+@keyframes pending{from{opacity:1}to{opacity:.55}}
+#pendingpage{position:fixed;right:0;bottom:0;left:0;z-index:20;overflow:hidden;background:var(--sheet);color:var(--text)}
+#pendingpage .inner{max-width:calc(68ch + 40px);margin:0 auto;padding:28px max(20px,env(safe-area-inset-right)) 40px max(20px,env(safe-area-inset-left));font-size:16px;line-height:1.55}

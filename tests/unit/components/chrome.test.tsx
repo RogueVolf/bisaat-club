@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Menu } from "@/components/Menu";
@@ -7,6 +7,9 @@ import { PageShell } from "@/components/PageShell";
 import { Sheet } from "@/components/Sheet";
 import { PAGE_SLUGS } from "@/content/pages";
 import { SEED } from "@/content/seed";
+
+// The background prefetcher needs a mounted app router, which a static render does not have.
+vi.mock("@/components/PrefetchPages", () => ({ PrefetchPages: () => null }));
 
 const { settings } = SEED;
 const zone = (id: string) => SEED.zones.find((z) => z.id === id)!;

@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Stage } from "@/components/Stage";
 import { SEED } from "@/content/seed";
 
+// The background prefetcher needs a mounted app router, which a static render does not have.
+vi.mock("@/components/PrefetchPages", () => ({ PrefetchPages: () => null }));
+
 const html = (content = SEED) => renderToStaticMarkup(<Stage content={content} />);
 const tag = (h: string, id: string) => h.match(new RegExp(`<(a|button|h1|div|p)[^>]*id="${id}"[^>]*>[^]*?</\\1>`))![0];
 

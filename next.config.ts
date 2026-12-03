@@ -3,6 +3,12 @@ import { SECURITY_HEADERS } from "./src/server/http/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // How long the browser may reuse a page it prefetched (src/components/PrefetchPages.tsx prefetches in
+    // full, which Next caches for `static`). Next's default is 5 minutes; 60 s keeps owner edits from
+    // showing stale for longer than a minute. `dynamic` stays at Next's default of 0.
+    staleTimes: { static: 60 },
+  },
   async headers() {
     return [
       // The proxy (src/proxy.ts) skips static assets, so the static headers are also set here for every
