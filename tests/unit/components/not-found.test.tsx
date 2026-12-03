@@ -14,7 +14,7 @@ describe("not-found page", () => {
   });
   it("uses the brand header and sheet styling hooks", () => {
     expect(html).toContain('id="top"');
-    expect(html).toContain('src="/brand/logo.png"');
+    expect(html).toContain('src="/brand/logo.webp"');
     expect(html).toContain('id="lost"');
     expect(html).toContain('id="book"');
   });

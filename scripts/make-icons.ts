@@ -7,6 +7,7 @@ const CREAM = "#F3EBDD";
 const root = path.resolve(__dirname, "..");
 const mark = path.join(root, "brand/icon-on-cream.png");
 const cover = path.join(root, "brand/facebook-cover.png");
+const logoSource = path.join(root, "brand/logo-source.png"); // the header logo extracted from the visiting card, 1024x256
 const ICON_PADDING = 0.12; // fraction of the side, each edge
 
 /**
@@ -43,7 +44,7 @@ async function makeIcon(size: number, out: string) {
     .extract({ left, top, width: side, height: side })
     .resize(size, size)
     .flatten({ background: CREAM })
-    .png()
+    .png({ palette: true, compressionLevel: 9, effort: 10, quality: 90 })
     .toFile(path.join(root, "src/app", out));
 }
 
@@ -56,4 +57,12 @@ async function makeOgLogo() {
     .toFile(path.join(root, "public/brand/og-logo.png"));
 }
 
-void Promise.all([makeIcon(512, "icon.png"), makeIcon(180, "apple-icon.png"), makeOgLogo()]);
+// Header logo at 2x its 168x42 display size, as WebP with alpha. Also the in-room sign texture.
+async function makeHeaderLogo() {
+  await sharp(logoSource)
+    .resize(336, 84)
+    .webp({ quality: 80, alphaQuality: 80, effort: 6 })
+    .toFile(path.join(root, "public/brand/logo.webp"));
+}
+
+void Promise.all([makeIcon(512, "icon.png"), makeIcon(180, "apple-icon.png"), makeOgLogo(), makeHeaderLogo()]);

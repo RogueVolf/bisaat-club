@@ -8,7 +8,7 @@ import { OpeningStatus } from "./OpeningStatus";
 
 export function Header({ settings, home }: { settings: Settings; home: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  const logo = <img id="brand" src="/brand/logo.png" alt="Bisaat Club" />;
+  const logo = <img id="brand" src="/brand/logo.webp" alt="Bisaat Club" />;
   return (
     <header id="top">
       {home ? logo : <Link id="home" href="/">{logo}</Link>}

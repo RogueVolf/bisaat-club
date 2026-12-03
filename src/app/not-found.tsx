@@ -8,7 +8,7 @@ export default function NotFound() {
     <div id="lost">
       <header id="top">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img id="brand" src="/brand/logo.png" alt="Bisaat Club" />
+        <img id="brand" src="/brand/logo.webp" alt="Bisaat Club" />
       </header>
       <main id="lostcard">
         <div id="kicker">Lost your way</div>

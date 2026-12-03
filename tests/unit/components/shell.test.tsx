@@ -41,7 +41,7 @@ describe("page shell", () => {
     vi.setSystemTime(new Date("2026-11-27T12:00:00+05:30")); // before opening, whatever today's date is
     const h = html();
     vi.useRealTimers();
-    expect(h).toContain('src="/brand/logo.png"');
+    expect(h).toContain('src="/brand/logo.webp"');
     expect(h).toContain("Opens Sat 12 Dec");
     expect(h).toContain('<span id="count"></span>');
     for (const id of ["stage", "top", "brand", "right", "open", "mode", "sun", "moon", "view", "gl", "nogl", "hint", "sheet", "copy", "kicker", "rule", "body", "price", "actions", "next"])

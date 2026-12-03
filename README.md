@@ -54,6 +54,7 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript |
 | `npm test` | Unit tests plus the Docker-backed integration test (needs MongoDB running and `MONGODB_URI_TEST`) |
 | `npm run test:e2e` | Playwright smoke tests: the main suite (builds and serves on port 3200; WebKit iPhone 13 and iPhone SE, plus a 390x844 Chromium sanity project), then the database-down fallback suite (`playwright.fallback.config.ts`, port 3201, same build, MongoDB unreachable) |
+| `npm run measure:load [url]` | Median ttfb/fcp/lcp/dcl/load on `/` and `/visit`, throttled phone and laptop profiles (default `http://localhost:3200`) |
 | `npm run measure:iphone` | Frame-time and load measurements for iPhone-class devices |
 | `npm run seed` | Seed MongoDB (see below) |
 | `npm run key:generate` | Print a new `DATA_ENCRYPTION_KEY` |
@@ -162,7 +163,7 @@ The day/night choice is remembered in the browser's `localStorage` under the key
 - **Events to add.** Only add events that are really planned: `/events` shows a "follow us on Instagram" line until there is one. See "Add an event" above.
 - **Google Maps pin and Business Profile link.** Send the exact map pin (latitude and longitude, stored as `geo`) and the link to the Google Business Profile (`businessProfileUrl`) once they exist. Until then the structured data leaves out `geo` and the Business Profile link, and the map link uses `mapsUrl`.
 - **Live database.** The live Atlas database needs `npm run seed -- --if-empty` with the read-write user (`bisaat_rw`) to get the new collections, validators and fields. Its password was discarded and must be reset in Atlas first. Until then the live site serves the bundled content, which is identical to the seed.
-- **Vector logo.** The brand kit is PNG only (`brand/`). The header still uses the logo extracted from the visiting card; an SVG would sharpen it on high-density screens.
+- **Vector logo.** The brand kit is PNG only (`brand/`). The header still uses the logo extracted from the visiting card (`brand/logo-source.png`, built into `public/brand/logo.webp` by `scripts/make-icons.ts`); an SVG would sharpen it on high-density screens.
 
 ## Off-site checklist for the owner
 
