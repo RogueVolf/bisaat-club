@@ -121,13 +121,16 @@ export function buildRoom(): RoomGeometry {
     box([.28, .63, z0 + .21], [.285, 1.23, z0 + 1.29], M.SCREEN, screenCol);
     box([.12, .5, z0 + .2], [.22, .76, z0 + .27], M.PLASTER, [.93, .93, .93]);
   }
-  group(1.2, 1.2, { x: "left", z: "mid" }, function () {
+  // Both seating groups share one offset (the corner's centre), so they keep their real 1 m gap
+  // and read as one lounge corner instead of drifting to opposite ends of the larger wall.
+  const PS5_CZ = 2.475;
+  group(1.2, PS5_CZ, { x: "left", z: "mid" }, function () {
     tvStand(.45, [.3, .6, .35]);
     blob([1.75, .3, .75], [.46, .32, .44], M.FABRIC, AMBER, true);  blob([1.98, .52, .75], [.3, .3, .36], M.FABRIC, AMBER);
     blob([1.95, .3, 1.65], [.46, .32, .44], M.FABRIC, [.24, .3, .42], true); blob([2.18, .52, 1.65], [.3, .3, .36], M.FABRIC, [.24, .3, .42]);
     blob([1.3, .28, 1.2], [.4, .28, .4], M.FABRIC, [.72, .66, .55], true); });
   const SOFA = [.3, .36, .47], SOFA2 = [.26, .31, .41], SOFA3 = [.35, .41, .52];
-  group(1.3, 3.75, { x: "left", z: "mid" }, function () {
+  group(1.3, PS5_CZ, { x: "left", z: "mid" }, function () {
     tvStand(3.0, [.7, .45, .3]);
     box([1.0, 0, 3.42], [1.42, .36, 4.08], M.WOOD, WALNUT, true);
     box([1.1, .36, 3.5], [1.22, .4, 3.6], M.PLASTER, [.9, .9, .9]); box([1.2, .36, 3.85], [1.32, .4, 3.95], M.PLASTER, [.9, .9, .9]);

@@ -44,7 +44,7 @@ export const SEED: SiteContent = {
       kicker: "Along the left wall", title: "PS5 corner",
       body: "Bean bags at one screen, a sofa at the other. Up to four players each. EA FC 27, GTA 6, Tekken 8 and more.",
       price: "₹300 an hour on weekdays, ₹500 on weekends",
-      cam: [5.6, 3.55], yaw: -90, pitch: -13, at: [1.5, 1.0, 3.5],
+      cam: [5.5, 3.5], yaw: -90, pitch: -11, at: [1.5, 1.0, 3.45],
       pageSlug: "whats-here",
     },
     {
