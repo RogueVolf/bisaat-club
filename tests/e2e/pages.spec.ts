@@ -28,6 +28,7 @@ test("the fourth menu link goes to the prices page", async ({ page }) => {
   await page.locator("#menubtn").tap();
   await page.locator("dialog#menu a").nth(3).tap();
   await expect(page).toHaveURL(/\/prices$/);
+  await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "prices")!.heading);
 });
 
 test("the zone card links to the zone's page after Next room", async ({ page }) => {

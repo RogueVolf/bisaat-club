@@ -12,21 +12,24 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+const HOME_TITLE = "Bisaat Club · PS5, sim racing, board games and a library in Frazer Town, Bangalore";
 const DESCRIPTION =
   "PS5, sim racing, board games and a free library on one floor in Frazer Town, Bangalore. Open 9 AM to 11 PM. One rule: no laptops.";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
   return {
     metadataBase: await siteUrl(),
-    title: "Bisaat Club — Walk the floor",
+    title: HOME_TITLE,
     description: DESCRIPTION,
     openGraph: {
       type: "website",
       siteName: "Bisaat Club",
       locale: "en_IN",
-      title: "Bisaat Club — Walk the floor",
+      title: HOME_TITLE,
       description: DESCRIPTION,
     },
+    verification: googleVerification ? { google: googleVerification } : undefined,
     twitter: { card: "summary_large_image" },
   };
 }

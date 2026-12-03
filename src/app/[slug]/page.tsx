@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { EventList } from "@/components/blocks/EventList";
 import { Faq } from "@/components/blocks/Faq";
@@ -7,12 +8,14 @@ import { HouseRules } from "@/components/blocks/HouseRules";
 import { PriceTable } from "@/components/blocks/PriceTable";
 import { Prose } from "@/components/blocks/Prose";
 import { ZoneList } from "@/components/blocks/ZoneList";
+import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
-import { formatOpensLabel, isOpen } from "@/content/format";
-import { PAGE_SLUGS, type PageSlug } from "@/content/pages";
+import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
+import { PAGE_LINKS, PAGE_SLUGS, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
+import { siteUrl } from "@/server/site-url";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -70,18 +73,26 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
 
 export default async function InnerPage({ params }: Props) {
   const slug = asSlug((await params).slug);
-  const { content } = await getSiteContent();
+  const [{ content }, h, base] = await Promise.all([getSiteContent(), headers(), siteUrl()]);
+  const nonce = h.get("x-nonce") ?? undefined;
   const page = pageFor(content, slug);
   const { settings } = content;
   // Server component, rendered per request: the current time is the point, not a purity bug.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
+  const label = PAGE_LINKS.find((l) => l.slug === slug)!.label;
+  const jsonLd: object[] = [
+    breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: label, path: `/${slug}` }], base.origin),
+    ...(slug === "events" ? upcomingEvents(content.events, now).map((e) => eventJsonLd(e, settings, base.origin)) : []),
+    ...(slug === "visit" ? [localBusinessJsonLd(settings, base.origin, content.prices)] : []),
+  ];
   return (
     <PageShell settings={settings}>
+      {jsonLd.map((obj, i) => (
+        <script key={i} type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: serializeJsonLd(obj) }} />
+      ))}
       <h1>{page.heading}</h1>
-      {isOpen(settings.openingAt, now) ? null : (
-        <p className="opens">{formatOpensLabel(settings.openingAt, settings.timezone)}</p>
-      )}
+      <OpensLine settings={settings} now={now} />
       <Prose text={page.intro} />
       <Blocks slug={slug} content={content} now={now} />
       {page.sections.map((s) => (

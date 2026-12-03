@@ -31,7 +31,7 @@ export function EventList({ events, settings }: { events: SiteEvent[]; settings:
           </p>
           <Prose text={e.description} />
           {e.bookingUrl ? (
-            <a href={e.bookingUrl} target="_blank" rel="noopener">
+            <a href={e.bookingUrl} {...(e.bookingUrl.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}>
               Book this event
             </a>
           ) : null}

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
+import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { SEED } from "@/content/seed";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ld = localBusinessJsonLd(SEED.settings, "https://bisaat.club") as Record<string, any>;
+const ld = localBusinessJsonLd(SEED.settings, "https://bisaat.club", SEED.prices) as Record<string, any>;
 
 describe("localBusinessJsonLd", () => {
   it("describes the business", () => {
     expect(ld["@context"]).toBe("https://schema.org");
-    expect(ld["@type"]).toBe("LocalBusiness");
+    expect(ld["@type"]).toBe("EntertainmentBusiness");
     expect(ld.name).toBe("Bisaat Club");
     expect(ld.url).toBe("https://bisaat.club");
     expect(ld.telephone).toBe("+919945205694");
@@ -33,5 +33,54 @@ describe("localBusinessJsonLd", () => {
     expect(s).not.toContain("<");
     expect(s).toContain("\\u003c/script>");
     expect(JSON.parse(s).a).toBe("</script><b>");
+  });
+  it("gives a price range, payment, landmark and map", () => {
+    expect(ld.priceRange).toBe("₹300–₹650");
+    expect(ld.paymentAccepted).toBe(SEED.settings.paymentMethods.join(", "));
+    expect(ld.address.description).toBe(SEED.settings.address.landmark);
+    expect(ld.hasMap).toBe(SEED.settings.mapsUrl);
+  });
+  it("includes geo and the business profile only when set", () => {
+    expect("geo" in ld).toBe(false);
+    const s = { ...SEED.settings, geo: { latitude: 12.99, longitude: 77.61 }, businessProfileUrl: "https://g.page/bisaat" };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = localBusinessJsonLd(s, "https://bisaat.club", SEED.prices) as Record<string, any>;
+    expect(w.geo).toEqual({ "@type": "GeoCoordinates", latitude: 12.99, longitude: 77.61 });
+    expect(w.sameAs).toContain("https://g.page/bisaat");
+  });
+});
+
+describe("eventJsonLd", () => {
+  const event = {
+    id: "e1", title: "Chess night", description: "Bring a friend.", startsAt: "2026-12-20T18:00:00+05:30",
+    endsAt: "2026-12-20T21:00:00+05:30", price: "", bookingUrl: "https://example.com/book", published: true,
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const e = eventJsonLd(event as any, SEED.settings, "https://bisaat.club") as Record<string, any>;
+  it("keeps the dates and describes an offline event", () => {
+    expect(e["@type"]).toBe("Event");
+    expect(e.startDate).toBe(event.startsAt);
+    expect(e.endDate).toBe(event.endsAt);
+    expect(e.eventStatus).toBe("https://schema.org/EventScheduled");
+    expect(e.eventAttendanceMode).toBe("https://schema.org/OfflineEventAttendanceMode");
+    expect(e.location.name).toBe("Bisaat Club");
+    expect(e.organizer.name).toBe("Bisaat Club");
+    expect("offers" in e).toBe(false);
+    expect(e.url).toBe("https://example.com/book");
+  });
+  it("falls back to the events page for a non-https booking link", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const f = eventJsonLd({ ...event, bookingUrl: "/book" } as any, SEED.settings, "https://bisaat.club") as Record<string, any>;
+    expect(f.url).toBe("https://bisaat.club/events");
+  });
+});
+
+describe("breadcrumbJsonLd", () => {
+  it("numbers items from 1 with absolute URLs", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const b = breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Prices", path: "/prices" }], "https://bisaat.club") as Record<string, any>;
+    expect(b["@type"]).toBe("BreadcrumbList");
+    expect(b.itemListElement.map((i: { position: number }) => i.position)).toEqual([1, 2]);
+    expect(b.itemListElement[1].item).toBe("https://bisaat.club/prices");
   });
 });
