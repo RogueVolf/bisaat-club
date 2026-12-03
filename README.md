@@ -1,6 +1,6 @@
 # Bisaat Club
 
-Website for Bisaat Club, a games and reading space in Frazer Town, Bengaluru. The homepage is a phone-first, first-person walk-through of the room (WebGL) with a bottom sheet for each zone, a countdown to opening day (replaced by an "open" label and the hours once the club opens), and a booking button. Content (zones, prices, hours, links) is stored in MongoDB and falls back to bundled data if the database is unavailable.
+Website for Bisaat Club, a games and reading space in Frazer Town, Bengaluru. The homepage is a phone-first, first-person walk-through of the room (WebGL) with a bottom sheet for each zone, a countdown to opening day (replaced by an "open" label and the hours once the club opens), and a booking button. Seven public pages at `/whats-here`, `/sim-racing`, `/third-space`, `/prices`, `/library`, `/events` and `/visit` carry the text and structured data that search engines and people reading on a phone need; a menu button in the header and a "More about ..." link on each zone card lead to them. The site also serves `sitemap.xml`, `robots.txt` and an Open Graph image per page. Content (zones, prices, hours, links, page text, events) is stored in MongoDB and falls back to bundled data if the database is unavailable.
 
 One Next.js 16 app (App Router) serves the site and a read-only content API. Production runs on Vercel with MongoDB Atlas; locally it runs against MongoDB in Docker.
 
@@ -40,6 +40,7 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `DATA_ENCRYPTION_KEY_PREVIOUS` | Only during a key rotation: the old key, for decrypting values not yet re-encrypted |
 | `RATE_LIMIT_PER_MINUTE` | API requests per minute per IP before 429 (default 60) |
 | `SITE_URL` | Public base URL, used for metadata, Open Graph and structured data. Set it in production to the canonical domain. If unset on Vercel production, the project's production domain (`VERCEL_PROJECT_PRODUCTION_URL`, chosen by Vercel) is used, which may be a host that redirects. Previews use their own host |
+| `GOOGLE_SITE_VERIFICATION` | Optional. The verification code Google Search Console gives for the URL-prefix property. When set, the site renders the `google-site-verification` meta tag; when unset, no tag is rendered |
 | `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD` | Docker compose: MongoDB root user |
 | `MONGO_APP_RO_PASSWORD`, `MONGO_APP_RW_PASSWORD` | Docker compose: passwords for the two app users |
 | `MONGODB_URI_TEST` | Root URI for the seed integration test (throwaway databases) |
@@ -53,7 +54,6 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript |
 | `npm test` | Unit tests plus the Docker-backed integration test (needs MongoDB running and `MONGODB_URI_TEST`) |
 | `npm run test:e2e` | Playwright smoke tests: the main suite (builds and serves on port 3200; WebKit iPhone 13 and iPhone SE, plus a 390x844 Chromium sanity project), then the database-down fallback suite (`playwright.fallback.config.ts`, port 3201, same build, MongoDB unreachable) |
-| `npm run compare` | Screenshots the reference page and the app (serve it on port 3200 first, or pass a URL or set `E2E_BASE_URL`; `SITE_URL` is deliberately ignored so a production value can never be targeted) for all six zones, light and dark, with mismatch percentages in `test-results/compare/`. Add `--webkit` for Safari. Fails if the canvas region (room pixels, hotspot pills excluded) differs by more than 0.5%, the header (opening status `#open` masked, since it depends on the date) or sheet by more than 1.0%, or hotspot boxes differ by more than 2 px. Chromium's rendering of the reference page varies slightly between loads (text anti-aliasing; the app's shots are byte-identical), so a failing view re-shoots the reference, never the app, up to 3 times and keeps the closest |
 | `npm run measure:iphone` | Frame-time and load measurements for iPhone-class devices |
 | `npm run seed` | Seed MongoDB (see below) |
 | `npm run key:generate` | Print a new `DATA_ENCRYPTION_KEY` |
@@ -64,7 +64,13 @@ First e2e run: `npx playwright install webkit chromium`.
 
 `npm run seed` uses `MONGODB_URI_WRITE`. It creates the `settings`, `zones` and `prices` collections with their `$jsonSchema` validators (or updates the validators with `collMod` on existing collections) and upserts the bundled content from `src/content/seed.ts`. It overwrites documents with the same `_id`, so it resets edits to those documents.
 
-`npm run seed -- --if-empty` never overwrites documents in a collection that already has some. It still updates every validator and fills in settings fields added since the database was first seeded (`openLabel`, `address.postalCode`), only where they are missing. Use it on an existing database (including a Docker volume seeded earlier) after pulling new code, and in deploy scripts.
+`npm run seed -- --if-empty` never overwrites documents in a collection that already has some. It always updates every validator, and then, in one atomic update, fills in settings fields added since the database was first seeded, only where they are missing: `openLabel`, `address.postalCode`, `address.landmark`, `paymentMethods` and `houseRules`. (`geo` and `businessProfileUrl` are optional and are never filled; see the open questions.) It also:
+
+- sets each zone's `pageSlug` where the zone has none;
+- moves a zone's camera pose to the phase 2 viewpoint (larger room) only where all four pose fields (`cam`, `yaw`, `pitch`, `at`) still equal the phase 1 values (`PHASE1_POSES` in `scripts/seed.ts`); a zone with any edited pose field keeps its own;
+- creates and fills the `pages` and `events` collections only when they are empty.
+
+Use it on an existing database (including a Docker volume seeded earlier) after pulling new code, and in deploy scripts.
 
 ## Changing content without a deploy
 
@@ -84,6 +90,24 @@ db.settings.updateOne({ _id: "site" }, { $set: { bookingUrl: "https://example.co
 
 If a document is invalid or the database is down, visitors see the bundled seed content instead.
 
+### Add an event, or edit a page
+
+Events show on `/events` and in Google's event listings until their `endsAt` passes. Keep rupee amounts for the standing prices, opening hours and the address out of page text (`intro`, section bodies, FAQ answers): those come from `prices` and `settings`, so one edit changes every page. An event's own `price` text is fine.
+
+```js
+use bisaat
+// Add an event (ids are lowercase letters, digits and hyphens; dates are ISO 8601 with offset; bookingUrl is optional)
+db.events.insertOne({ _id: "friday-fifa", id: "friday-fifa", title: "Friday FIFA night", startsAt: "2026-12-18T19:00:00+05:30", endsAt: "2026-12-18T22:00:00+05:30", description: "Bring a friend and take on the room.", price: "Free for anyone who has booked gaming", published: true })
+// Hide an event without deleting it
+db.events.updateOne({ _id: "friday-fifa" }, { $set: { published: false } })
+// Edit the first text section of a page (sections are { heading, body }; plain text only, no HTML)
+db.pages.updateOne({ _id: "sim-racing" }, { $set: { "sections.0.body": "New wording for the first section." } })
+// Replace a page's intro
+db.pages.updateOne({ _id: "visit" }, { $set: { intro: "New intro." } })
+```
+
+An event or page that fails the app's zod check is skipped (an invalid event) or replaced by its bundled seed page, so check the page after an edit.
+
 ## Deployment (Vercel and MongoDB Atlas)
 
 Vercel builds and runs the app with no extra configuration: `vercel.json` only pins functions to Mumbai (`bom1`), next to the visitors and the database.
@@ -91,7 +115,7 @@ Vercel builds and runs the app with no extra configuration: `vercel.json` only p
 1. **Atlas.** Create the cluster in AWS Mumbai (`ap-south-1`) so it sits next to the functions. Create two database users scoped to the `bisaat` database: `bisaat_ro` with `read`, and `bisaat_rw` with `readWrite` plus a custom role granting `collMod`, `createCollection` and `createIndex` on `bisaat` (the same roles as `docker/mongo-init/01-users.js`). Use the `mongodb+srv://` strings Atlas gives you; they use TLS, which the app requires in production.
 2. **Network access.** Atlas allows connections by IP address only, and Vercel functions have no fixed outbound IP without the paid Static IPs add-on (not bought for now). So the Atlas IP Access List has `0.0.0.0/0`. The database is protected by TLS, long random per-user passwords, the site holding only the read-only user, and server-side encryption of personal data. Restricting by domain is not possible: a domain names where visitors arrive, not where the app's database connections come from. See `docs/security.md`.
 3. **Seed once**, from your machine (add your own IP to the Atlas access list temporarily): `MONGODB_URI_WRITE='<rw srv uri>' MONGODB_DB=bisaat npm run seed -- --if-empty`. The write URI never goes into Vercel.
-4. **Vercel project env vars**: `MONGODB_URI_READ`, `MONGODB_DB` and `DATA_ENCRYPTION_KEY` (Production and Preview; the same key wherever the same database is used), optionally `RATE_LIMIT_PER_MINUTE`. Mark the URI and the key as sensitive. `SITE_URL` can stay unset while the site uses its `*.vercel.app` address: Vercel's production URL is used automatically. Mark the URI as sensitive.
+4. **Vercel project env vars**: `MONGODB_URI_READ`, `MONGODB_DB` and `DATA_ENCRYPTION_KEY` (Production and Preview; the same key wherever the same database is used), optionally `RATE_LIMIT_PER_MINUTE` and `GOOGLE_SITE_VERIFICATION`. Mark the URI and the key as sensitive. `SITE_URL` can stay unset while the site uses its `*.vercel.app` address: Vercel's production URL is used automatically. Mark the URI as sensitive.
 5. **Domain.** The site uses the `<project>.vercel.app` address Vercel assigns. The whole `.app` top-level domain is on browsers' HSTS preload list, so HTTPS is enforced with nothing to submit. If a custom domain is added later: make the apex the primary domain in Vercel, set `SITE_URL`, and see `docs/security.md` before submitting it for preload.
 6. **Rate limiting.** The in-app limit is per function instance. Add a Vercel Firewall rate-limit rule on `/api/*` for a real limit.
 
@@ -111,14 +135,16 @@ Details are in `docs/security.md`.
 ## Project layout
 
 ```
-src/app/            routes: page, 404, Open Graph image, GET /api/content
-src/components/     server-rendered Header, Sheet, Stage; client Walkthrough
+src/app/            routes: homepage, 404, sitemap, robots, Open Graph image, GET /api/content
+src/app/[slug]/     the seven public pages (page.tsx, per-page opengraph-image.tsx)
+src/components/     server-rendered Header, Sheet, Stage, PageShell, Footer, Menu; client Walkthrough, MenuButton
+src/components/blocks/  page blocks: prose, price table, hours and address, house rules, zone list, event list, FAQ
 src/content/        zod schema, bundled seed, key guard, formatting, structured data
 src/server/         server-only: db client, TLS policy, validators, content repository, rate limit, headers
 src/proxy.ts        middleware: /admin deny, API method and rate limits, CSP and headers
 src/scene/          RoomRenderer interface (types.ts) and the procedural WebGL implementation
 src/walkthrough/    camera controller, hotspots, deep links, math (depend only on RoomRenderer)
-scripts/            seed, icon generation (and comparison script)
+scripts/            seed, icon generation, iPhone measurement, key generation
 docker/             MongoDB init script (users and roles)
 tests/              unit, integration and e2e
 docs/security.md    protection policies as implemented
@@ -131,4 +157,16 @@ docs/security.md    protection policies as implemented
 ## Open questions for the owner
 
 - **Room accuracy.** The code-drawn room is an estimate (36 ft wide, 16 ft left wall, 19 ft right wall, furniture from a verbal description). Real 360 degree photos follow after the interior is finished; they replace it through the `RoomRenderer` seam above.
+- **Events to add.** Only add events that are really planned: `/events` shows a "follow us on Instagram" line until there is one. See "Add an event" above.
+- **Google Maps pin and Business Profile link.** Send the exact map pin (latitude and longitude, stored as `geo`) and the link to the Google Business Profile (`businessProfileUrl`) once they exist. Until then the structured data leaves out `geo` and the Business Profile link, and the map link uses `mapsUrl`.
+- **Live database.** The live Atlas database needs `npm run seed -- --if-empty` with the read-write user (`bisaat_rw`) to get the new collections, validators and fields. Its password was discarded and must be reset in Atlas first. Until then the live site serves the bundled content, which is identical to the seed.
 - **Vector logo.** The brand kit is PNG only (`brand/`). The header still uses the logo extracted from the visiting card; an SVG would sharpen it on high-density screens.
+
+## Off-site checklist for the owner
+
+The code cannot do these; they are what makes the site findable.
+
+1. **Google Business Profile.** Create or claim it: categories (for example gaming cafe, board game club), the exact address and map pin, hours, photos, the website link, and ask early visitors for reviews. This is the main lever for "things to do" and map searches.
+2. **Google Search Console.** Add the site, paste the verification code into the Vercel env var `GOOGLE_SITE_VERIFICATION` (redeploy), verify, and submit `<site>/sitemap.xml`.
+3. **Instagram.** Put the website link in the bio.
+4. **Events.** Add events to the `events` collection as they are planned, so they can show up in Google's event listings.

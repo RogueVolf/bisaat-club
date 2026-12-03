@@ -98,6 +98,8 @@ Atlas encrypts disks and backups by default. On top of that, personal data (book
   - `/admin` and `/admin/*` return 403.
   - Any non-GET/HEAD request to `/api/*` returns 405 with `Allow: GET, HEAD`.
   - Undecodable paths return 400.
+- `/robots.txt`, `/sitemap.xml`, the per-page pages (`/<slug>`) and their `opengraph-image` routes are public GET routes. They are outside the API method and rate-limit rules and the `/admin` deny, return only public content, and the sitemap and robots output never include `/admin` or `/api`.
+- Page and event text (`pages` intro, sections and FAQ; `events` title, description and price) is plain text rendered by React, so it is escaped. No HTML or Markdown is interpreted, and no `dangerouslySetInnerHTML` is used for it. The only inline scripts are the JSON-LD blocks and the day/night script, which carry the CSP nonce; JSON-LD is serialised with `<` escaped.
 - There is no authentication and no write endpoint. Content is changed directly in MongoDB by someone with the write credentials.
 
 ### Rate limit

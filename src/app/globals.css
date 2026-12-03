@@ -26,34 +26,35 @@ html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
 .spot.r{flex-direction:row-reverse;margin-left:0}
 .spot[hidden]{display:none}
 #hint{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(31,42,68,.88);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;transition:opacity .6s}
-#sheet{grid-area:sheet;position:relative;margin-top:-22px;padding:18px max(20px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--sheet);color:var(--text);border-radius:22px 22px 0 0;z-index:2;transition:background .6s,color .6s}
-#copy{min-height:150px}
+#sheet{grid-area:sheet;position:relative;margin-top:-22px;padding:14px max(20px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--sheet);color:var(--text);border-radius:22px 22px 0 0;z-index:2;transition:background .6s,color .6s}
+#copy{min-height:118px}
 #kicker{font-size:12px;font-weight:500;color:var(--kick)}
-#title{margin:4px 0 0;font-weight:700;font-size:32px;line-height:1.05;letter-spacing:-.025em;color:var(--head)}
-#rule{width:56px;height:4px;margin:10px 0 0;background:var(--rule)}
-#body{margin:10px 0 0;font-size:15px;line-height:1.42}
-#price{margin-top:6px;font-size:14px;font-weight:700;color:var(--head)}
-#actions{display:grid;grid-template-columns:124px minmax(0,1fr);gap:10px;margin-top:10px}
-#next,#book{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:999px;font:700 15px var(--font-dm-sans),system-ui,sans-serif;text-decoration:none;cursor:pointer}
+#title{margin:2px 0 0;font-weight:700;font-size:26px;line-height:1.08;letter-spacing:-.025em;color:var(--head)}
+#rule{width:48px;height:3px;margin:6px 0 0;background:var(--rule)}
+#body{margin:6px 0 0;font-size:14px;line-height:1.38}
+#price{margin-top:4px;font-size:13px;font-weight:700;color:var(--head)}
+#actions{display:grid;grid-template-columns:124px minmax(0,1fr);gap:10px;margin-top:6px}
+#next,#book{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:999px;font:700 14px var(--font-dm-sans),system-ui,sans-serif;text-decoration:none;cursor:pointer}
 #next{border:2px solid var(--head);background:none;color:var(--head)}
 #book{border:0;background:var(--cta);color:var(--cta-text)}
 /* The zone's page link shares the map link's row, so the card is no taller than before */
 #links{display:flex;align-items:center;gap:14px}
-#more,#find{flex:1 1 0;min-width:0;display:flex;align-items:center;min-height:46px;font-size:13px;line-height:1.25;color:var(--head)}
+#more,#find{flex:1 1 0;min-width:0;display:flex;align-items:center;min-height:44px;font-size:13px;line-height:1.25;color:var(--head)}
 #more{font-weight:700}
 #more[hidden]{display:none}
 #find{justify-content:flex-end;font-weight:600;text-align:right}
 #more[hidden]+#find{justify-content:center;text-align:center}
 #nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:15px;line-height:1.5}
 /* Small iPhones (SE, mini): tighten the sheet so the room keeps most of the screen */
-@media (max-height:740px){ #copy{min-height:124px} #title{font-size:26px} #rule{margin-top:8px;height:3px} #body{margin-top:8px;font-size:14px} #price{font-size:13px} #next,#book{min-height:48px} #more,#find{min-height:44px} #top{min-height:52px} #brand{height:36px;width:144px} }
+@media (max-height:740px){ #copy{min-height:100px} #title{font-size:24px} #rule{margin-top:6px} #body{margin-top:6px;font-size:13.5px;line-height:1.38} #price{margin-top:3px;font-size:13px} #actions{margin-top:6px} #next,#book{min-height:44px} #top{min-height:52px} #brand{height:36px;width:144px} }
 /* Narrow phones: smaller logo and tighter gaps so the status, toggle and menu button fit beside it */
 @media (max-width:429px){ #top{gap:4px} #right{gap:6px} #brand{height:34px;width:136px} #open b{letter-spacing:.06em} }
 @media (max-width:350px){ #open span{display:none} #actions{grid-template-columns:104px minmax(0,1fr)} #brand{height:30px;width:120px} #links{gap:10px} #more,#find{font-size:12px;line-height:1.2} }
 /* Phone held sideways: room on the left, sheet as a column on the right */
 @media (orientation:landscape) and (max-height:520px){
-  #stage{grid-template:"top top" auto "view sheet" minmax(0,1fr) / minmax(0,1fr) minmax(280px,40%)}
-  #sheet{margin:0;border-radius:0;padding-top:14px;overflow:auto} #copy{min-height:0} #title{font-size:24px} #hint{bottom:14px}
+  #stage{grid-template:"top top" auto "view sheet" minmax(0,1fr) / minmax(0,1fr) minmax(300px,42%)}
+  #sheet{margin:0;border-radius:0;padding-top:10px;overflow:auto} #copy{min-height:0} #title{font-size:22px} #hint{bottom:14px}
+  #actions{grid-template-columns:104px minmax(0,1fr)} #book{white-space:nowrap;font-size:13px} #links{gap:10px} #more,#find{font-size:12px;line-height:1.2}
 }
 /* Tablet and desktop: room fills the window, sheet floats */
 @media (min-width:860px) and (min-height:521px){

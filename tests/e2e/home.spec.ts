@@ -80,3 +80,60 @@ test("header shows the open label and hours, with no countdown, once open", asyn
   await expect(page.locator("#open span")).toHaveText(hoursText);
   await expect(page.locator("#count")).toHaveCount(0);
 });
+
+/*
+ * Largest #sheet height over the zones door, ps5 and lib at Chromium 390x844 on the phase 1 build (HEAD 5a0d10d,
+ * before the card CSS was shortened, current seed copy). Measured with getBoundingClientRect().height after load:
+ * door 284, ps5 299.48, lib 299.48. The card must now be about 15% smaller.
+ */
+const PHASE1_SHEET_PX = 299.5;
+
+test.describe("card size", () => {
+  test("the card is at least 14% shorter than in phase 1 at 390x844", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-390", "heights are pinned for Chromium 390x844");
+    const titles = { door: "Play. Read. Stay.", ps5: "PS5 corner", lib: "Reading room" };
+    for (const [zone, title] of Object.entries(titles)) {
+      // A fresh load per zone: a hash change on the same page would start a walk and measure the old card
+      await page.goto("about:blank");
+      await page.goto(`/#${zone}`);
+      await expect(page.locator("#title")).toHaveText(title);
+      const h = await page.locator("#sheet").evaluate((el) => el.getBoundingClientRect().height);
+      expect(h, `${zone} sheet height`).toBeLessThanOrEqual(0.86 * PHASE1_SHEET_PX);
+    }
+  });
+
+  test("every tap target on the card and every hotspot is at least 44px tall", async ({ page }) => {
+    for (const zone of ["door", "ps5", "lib"]) {
+      await page.goto("about:blank");
+      await page.goto(`/#${zone}`);
+      await expect(page.locator("#title")).not.toBeEmpty();
+      for (const sel of ["#next", "#book", "#find", "#more"]) {
+        const el = page.locator(sel);
+        if (!(await el.isVisible())) continue;
+        const h = await el.evaluate((e) => e.getBoundingClientRect().height);
+        expect(h, `${zone} ${sel}`).toBeGreaterThanOrEqual(44);
+      }
+      for (const spot of await page.locator(".spot:visible").all()) {
+        const h = await spot.evaluate((e) => e.getBoundingClientRect().height);
+        expect(h, `${zone} hotspot`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  test("every hotspot of the current zone is inside the room view or pinned to its edge", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#title")).toHaveText("Play. Read. Stay.");
+    await expect.poll(async () => page.locator(".spot:visible").count()).toBeGreaterThan(0);
+    const view = (await page.locator("#view").boundingBox())!;
+    for (const spot of await page.locator(".spot:visible").all()) {
+      const b = (await spot.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(view.x - 2);
+      expect(b.x + b.width).toBeLessThanOrEqual(view.x + view.width + 2);
+      // A pinned stack on a short view (iPhone SE) can run a few px past the bottom edge, as in phase 1, so the
+      // check is that the hotspot's centre line is inside the view, not its whole box.
+      const cy = b.y + b.height / 2;
+      expect(cy).toBeGreaterThanOrEqual(view.y);
+      expect(cy).toBeLessThanOrEqual(view.y + view.height);
+    }
+  });
+});
