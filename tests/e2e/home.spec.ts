@@ -69,6 +69,39 @@ test.describe("room poster", () => {
     expect(await gl.evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
   });
 
+  test("coming to / by client navigation from a page opened with a zone hash shows the door's poster", async ({ page }) => {
+    // The <head> script reads the hash once per document: an inner page opened as /visit#lib leaves data-zone="lib"
+    await page.goto("/visit#lib");
+    await expect(page.locator("html")).toHaveAttribute("data-zone", "lib");
+    await page.evaluate(() => { (window as unknown as { __spa: number }).__spa = 1; });
+    await page.locator("#home").click();
+    await expect(page.locator("#title")).toHaveText("Play. Read. Stay.");
+    // Same document (a client navigation), so the <head> script did not run again ...
+    expect(await page.evaluate(() => (window as unknown as { __spa?: number }).__spa)).toBe(1);
+    // ... and the controller's start is what puts the zone back to the one it shows
+    await expect(page.locator("html")).toHaveAttribute("data-zone", "door");
+  });
+
+  test("a WebGL context lost before the first frame keeps the poster and never marks the canvas ready", async ({ page }) => {
+    await page.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        const ctx = (orig as (...a: unknown[]) => unknown).call(this, type, ...rest) as WebGLRenderingContext | null;
+        // After the renderer and controller have attached their listeners, before any animation frame
+        if (ctx && /webgl/i.test(type)) queueMicrotask(() => ctx.getExtension("WEBGL_lose_context")?.loseContext());
+        return ctx;
+      } as typeof orig;
+    });
+    await page.goto("/");
+    await expect(page.locator("#title")).toHaveText("Play. Read. Stay.");
+    await page.waitForTimeout(1500);
+    const gl = page.locator("#gl");
+    expect(await gl.getAttribute("data-ready")).toBeNull();
+    expect(await gl.evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    expect(await page.locator("#view").getAttribute("data-live")).toBeNull();
+    expect(await page.locator("#view").evaluate((e) => getComputedStyle(e, "::before").backgroundImage)).toContain("/posters/door-");
+  });
+
   test("once the room is drawn the canvas is marked ready and fully shown", async ({ page }) => {
     await page.goto("/");
     const gl = page.locator("#gl");

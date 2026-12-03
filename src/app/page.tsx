@@ -15,6 +15,8 @@ export default async function Home() {
     <>
       {/* The door's room poster is the first picture on the screen: fetch it with the HTML, not after the CSS.
           One of the four matches (shape guess and system colour scheme); deep links to other zones get theirs from CSS.
+          Accepted costs: a stored or #...-day/-night mode that differs from the system scheme, a deep link to another
+          zone, or a wrong shape guess means the preloaded file goes unused and CSS downloads a second poster.
           Plain <link> elements (React hoists them into <head>), not ReactDOM.preload(): Next sends those as an HTTP
           Link header, whose media a phone evaluates before <meta name="viewport">, at a 980 px wide layout. */}
       {POSTER_MODES.flatMap((mode) =>

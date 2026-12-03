@@ -58,6 +58,13 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
   /* ---------- WebGL setup ---------- */
   const ok = renderer.init(canvas, { logoUrl: SIGN_LOGO_URL, onNeedsRender: invalidate });
   if (!ok) { nogl.style.display = 'flex'; hint.style.display = 'none'; }
+  /* A lost context draws nothing, so the canvas must not fade in over the poster until it is back
+     (the renderer handles the loss and asks for a frame once restored). The lost event is queued as a task and
+     can arrive after a frame, so the ready check also asks the context itself (same 'webgl' context, or null). */
+  let glLost = false;
+  on(canvas, 'webglcontextlost', function () { glLost = true; });
+  on(canvas, 'webglcontextrestored', function () { glLost = false; });
+  const contextLost = () => { if (glLost) return true; const g = canvas.getContext('webgl'); return !!g && g.isContextLost(); };
 
   /* ---------- Light and dark mode ---------- */
   let day = 1, dayTarget = 1;
@@ -110,6 +117,9 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
     if (link.mode === 'night') setMode(true, true); else if (link.mode === 'day') setMode(false, true);
     if (link.zone) { const z = ZONES.get(link.zone)!; cam.x = z.cam[0]; cam.z = z.cam[1]; cam.yaw = z.yaw; cam.pitch = z.pitch; at = z.id; fill(z.id); hint.style.display = 'none'; }
   }
+  /* The poster shows the starting zone. The <head> script set data-zone from the hash of the document's first
+     URL; after a client navigation to / (say from /visit#lib) that is stale, so set it from where we start */
+  html.dataset.zone = at;
 
   /* ---------- Looking around ---------- */
   let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
@@ -139,7 +149,7 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
       if (window.__bisaatFirstFrame === undefined) window.__bisaatFirstFrame = performance.now();
       /* The room poster (#view's background) shows until the first frame; this fades the live view in over it.
          Per canvas, not per window: coming back to / from an inner page makes a new canvas. */
-      if (canvas.dataset.ready === undefined) { canvas.dataset.ready = '';
+      if (canvas.dataset.ready === undefined && !contextLost()) { canvas.dataset.ready = '';
         /* Once the fade is over the poster is hidden for good, so a day/night switch does not fetch another one */
         liveTimer = setTimeout(function () { view.dataset.live = ''; }, 400); }
       const placed = placeHotspots({ spots: placeable.map((s) => ({ id: s.id, at: s.at })), current: at, walking: !!walk, W, H, camX: cam.x, camZ: cam.z, yawNow: cam.yaw + look.yaw, project: (p) => renderer.project(p) });

@@ -160,7 +160,7 @@ The day/night choice is remembered in the browser's `localStorage` under the key
 
 `src/scene/types.ts` defines `RoomRenderer`: `init(canvas, opts)` (return `false` if unsupported), `resize`, `render(camera, day)`, `project(worldPoint)` and `dispose`. Today's implementation is `src/scene/procedural/` (geometry, shader, renderer). The walk-through controller only talks to this interface, so to use 360 degree photos or a modelled scene, write another `RoomRenderer` and pass it to `startWalkthrough` in `src/components/Walkthrough.tsx` in place of `createProceduralRenderer()`. Camera poses and hotspot positions come from zone data (`cam`, `yaw`, `pitch`, `at`), so a new renderer must honour the same coordinate system, or the zone data be updated.
 
-After changing the room or the zones' camera poses (in `src/content/seed.ts` or in the database), run `npm run build && npm run posters` and commit `public/posters/`: the posters are still pictures of the room, shown under the canvas until its first frame (and instead of it without WebGL), and would otherwise fade into a different view.
+After changing the room or the zones' camera poses (in `src/content/seed.ts` or in the database), run `npm run build && npm run posters` and commit `public/posters/`: the posters are still pictures of the room, shown under the canvas until its first frame (and instead of it without WebGL), and would otherwise fade into a different view. The posters keep fixed names and are cached for up to a day (`Cache-Control: max-age=86400`), so after regenerating them a returning visitor may see the old picture for a moment before the live room fades in.
 
 ## Open questions for the owner
 
