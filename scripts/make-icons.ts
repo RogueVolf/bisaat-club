@@ -65,4 +65,11 @@ async function makeHeaderLogo() {
     .toFile(path.join(root, "public/brand/logo.webp"));
 }
 
-void Promise.all([makeIcon(512, "icon.png"), makeIcon(180, "apple-icon.png"), makeOgLogo(), makeHeaderLogo()]);
+// The in-room sign is large on screen, so it keeps the source's full 1024x256 resolution.
+async function makeSignLogo() {
+  await sharp(logoSource)
+    .webp({ quality: 85, alphaQuality: 90, effort: 6 })
+    .toFile(path.join(root, "public/brand/sign.webp"));
+}
+
+void Promise.all([makeIcon(512, "icon.png"), makeIcon(180, "apple-icon.png"), makeOgLogo(), makeHeaderLogo(), makeSignLogo()]);

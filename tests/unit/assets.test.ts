@@ -17,6 +17,12 @@ describe("asset budgets", () => {
     expect(statSync(file).size).toBeLessThanOrEqual(8192);
   });
 
+  it("room sign texture exists and is at most 40 KB", () => {
+    const file = path.join(root, "public/brand/sign.webp");
+    expect(existsSync(file)).toBe(true);
+    expect(statSync(file).size).toBeLessThanOrEqual(40960);
+  });
+
   it("app icon is at most 10 KB", () => {
     expect(statSync(path.join(root, "src/app/icon.png")).size).toBeLessThanOrEqual(10240);
   });
