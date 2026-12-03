@@ -1,0 +1,87 @@
+# Faster first screen and instant menu taps
+
+Status: draft for owner review. Date: 3 Dec 2026.
+
+## Why
+
+The owner finds two things slow, on phones and laptops:
+
+1. The first screen.
+2. Tapping a menu item. Nothing happens for a moment, then the page appears.
+
+Visitors mostly arrive from Instagram on phones, and the club opens on 12 December.
+
+## What was measured (live site, 3 Dec)
+
+| | Page starts arriving | First content on screen | Fully loaded |
+|---|---|---|---|
+| Phone (simulated 4G, slower processor), home | 0.5 s | 1.4 s | 2.5 s |
+| Phone, `/visit` | 0.4 s | 0.9 s | 2.6 s |
+| Laptop (broadband), home | 0.5 s | 1.0 s | 1.5 s |
+| Laptop, `/visit` | 0.35 s | 0.9 s | 1.0 s |
+
+- A static file (the logo) also takes about 0.4 s to start arriving. Most of the wait is the connection itself, not the server building the page.
+- **Menu taps.** The menu's links sit inside a closed `<dialog>`. Next.js only prefetches links that are visible, so the pages are never fetched ahead of time. A tap then waits a full server round trip with no feedback.
+- **First screen.** The cost is on the device:
+  - about 200 KB of compressed code;
+  - a 41 KB logo PNG that is preloaded on every page;
+  - the WebGL room starting up on an empty, dark area.
+
+## Goals
+
+- **Menu and footer taps:** the new page's heading is visible within about 150 ms of the tap, once the current page has been open for a couple of seconds. A tap that happens sooner gives visible feedback straight away.
+- **Homepage first screen:** a picture of the room appears with the first content. The live room replaces it without a visible jump.
+- **Phone first content:** under 1.0 s on the same simulated phone (today 1.4 s on home and 0.9 s on `/visit`).
+- **Logo:** at most 8 KB.
+
+## Non-goals
+
+- Changing the security headers or the nonce-based CSP. Option B was considered and rejected; see Approaches.
+- Shrinking the framework code itself.
+- Changing how the room looks.
+
+## Anti-goals
+
+- A weaker CSP.
+- Content that stays out of date for longer than the current 60 s.
+- Extra data use for people who have asked their phone to save data.
+- A homepage that looks different once loaded.
+- A picture that does not match the room it fades into.
+
+## Approaches (owner picked A)
+
+- **A. Keep the security setup and fix what is slow on the device.** This means background prefetch of the pages, an instant loading state, a picture of the room shown before the live room, and a smaller logo and icons.
+- **B. Also cache pages on Vercel's servers.** This would mean replacing the per-request nonce CSP with experimental hash-based CSP (Subresource Integrity) and loosening inline-script rules. It saves only about 0.1–0.2 s per page. Rejected.
+
+## Design
+
+1. **Background prefetch.**
+   - A small client component on every page waits until the page has loaded and the browser is idle (`requestIdleCallback`, with a timeout fallback). It then prefetches `/` and the seven pages, so a menu or footer tap renders from what is already fetched.
+   - It uses whatever prefetch mode Next.js 16.4 needs for a dynamic page to render from the prefetch alone. Check the bundled docs in `node_modules/next/dist/docs/`.
+   - It skips prefetching when `navigator.connection.saveData` is true or the connection is 2G.
+   - Prefetched pages are no staler than the 60 s content cache plus the router's own client cache. If the router would keep them longer, cap it at 60 s.
+2. **Instant feedback.** `src/app/[slug]/loading.tsx` shows the page shell (header, a heading-sized placeholder, footer) at once, in the page's colours and night mode. It is used only when a tap arrives before the prefetch has finished.
+3. **A picture of the room first.**
+   - A script (`npm run posters`) uses Playwright to render the real WebGL room. It covers each zone, in day and night, in a portrait (phone) and a landscape (laptop) shape.
+   - Images are saved as WebP in `public/posters/`, each about 40 KB or less, and committed.
+   - The `#view` area shows the matching picture behind the canvas.
+   - The existing pre-paint script already reads the URL hash and mode. It also sets the zone, so CSS selects the one right picture. Only that picture downloads, and it loads with high priority.
+   - The canvas fades in over about 200 ms after its first rendered frame.
+   - Without WebGL, the picture stays visible behind the existing "needs WebGL" note.
+   - A test fails if any zone, mode and shape picture is missing.
+   - The README says to rerun `npm run posters` after changing the room or the seed poses. If the owner edits a pose in Atlas, the picture differs slightly, and the fade hides it.
+4. **Smaller logo and icons.**
+   - `/brand/logo.png` is replaced by a WebP, or an optimised PNG if WebP looks worse at header size, at twice its display size and at most 8 KB. The preload is kept.
+   - `icon.png` is recompressed. The `apple-icon` stays.
+   - These are generated by the existing `scripts/make-icons.ts` from the brand files.
+5. **Measuring.**
+   - The measurement script used above is committed as `npm run measure:load`. It runs Chromium with simulated phone and laptop connections against a given URL and reports the median of three runs.
+   - It runs before and after the change, and the results go in the PR description.
+   - The existing `measure:iphone` budgets must still pass.
+
+## Left to the builder
+
+- Exact sizes and quality of the pictures, within the targets above.
+- The loading-state markup.
+- How the canvas waits for its first frame. This can go through the controller or the renderer, without changing the `RoomRenderer` interface.
+- Tests, following the existing pattern. An e2e test opens the menu after the prefetch delay, taps a link, and checks that the heading appears without a new request to the server.
