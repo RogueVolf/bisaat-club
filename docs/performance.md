@@ -108,6 +108,9 @@ frozen. Captures: 390×844 @3 for `#door`, `#lib`, `#lib-night` and dark-scheme 
   `/brand/logo.png` anyway, and the header gets that file from cache when they share it. Splitting them
   added 6–8 KB to total transfer and changed the logo's edge pixels (up to 53/255), which broke
   still-frame identity. The header uses `/brand/logo.png` again.
+  *Superseded by the 2026-12-03 load-speed work:* the header now uses `/brand/logo.webp` (336x84, about
+  5 KB) and the sign its own power-of-two `/brand/sign.webp` (1024x256); `logo.png` is gone (its source
+  is `brand/logo-source.png`).
 
 - **Adaptive moving resolution (step 3):** iPhone 15 Pro walk and drag p95 are 19 ms (≤ 20 ms), so it
   was not added. The reference ×0.55 moving factor is unchanged. Resize cost does not show up either.

@@ -45,6 +45,73 @@ test("without WebGL the fallback shows and the sheet still has text", async ({ p
   await expect(page.locator("#title")).toHaveText("Play. Read. Stay.");
   await expect(page.locator("#body")).toContainText("free library on one floor");
   await expect(page.locator("#hint")).toBeHidden();
+  // The picture of the room stays behind the message
+  expect(await page.locator("#view").evaluate((e) => getComputedStyle(e, "::before").backgroundImage)).toContain("/posters/door-");
+  expect(await page.locator("#gl").getAttribute("data-ready")).toBeNull();
+});
+
+test.describe("room poster", () => {
+  test("before the live view is ready, #view shows the poster of the linked zone and mode", async ({ page }) => {
+    // Hold every script so the walk-through never starts; the stylesheet and the poster still load
+    await page.route(/\/_next\/static\/.*\.js(\?|$)/, () => {});
+    const poster = page.waitForResponse(/\/posters\/lib-night-/);
+    await page.goto("/#lib-night", { waitUntil: "commit" });
+    await expect(page.locator("html")).toHaveAttribute("data-zone", "lib");
+    const view = page.locator("#view");
+    // The shape follows #view: landscape when it is at least as wide as tall (the camera's angle changes there)
+    await expect.poll(() => view.evaluate((e) => {
+      const shape = e.clientWidth >= e.clientHeight ? "landscape" : "portrait";
+      return getComputedStyle(e, "::before").backgroundImage.includes(`/posters/lib-night-${shape}.webp`);
+    })).toBe(true);
+    expect((await poster).ok()).toBe(true);
+    const gl = page.locator("#gl");
+    expect(await gl.getAttribute("data-ready")).toBeNull();
+    expect(await gl.evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+  });
+
+  test("once the room is drawn the canvas is marked ready and fully shown", async ({ page }) => {
+    await page.goto("/");
+    const gl = page.locator("#gl");
+    await expect(gl).toHaveAttribute("data-ready", "");
+    await expect.poll(() => gl.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    // After the fade the poster is dropped, so a day/night switch does not download another one
+    await expect.poll(() => page.locator("#view").evaluate((e) => getComputedStyle(e, "::before").backgroundImage)).toBe("none");
+  });
+
+  test("the homepage preloads only the door poster, by shape and colour scheme; inner pages preload none", async ({ request }) => {
+    // In the HTML <head> after <meta name="viewport">, not an HTTP Link header (a phone would evaluate its media at 980 px)
+    const res = await request.get("/");
+    expect(res.headers()["link"] ?? "").not.toContain("/posters/");
+    const html = await res.text();
+    const head = html.slice(0, html.indexOf("</head>"));
+    const links = [...head.matchAll(/<link[^>]*\/posters\/[^>]*>/g)].map((m) => m[0]);
+    // React writes a hoisted preload twice for some user agents (its resource preload and the element); same href
+    expect(new Set(links.map((l) => l.match(/href="([^"]+)"/)![1])).size).toBe(4);
+    expect(head.indexOf('name="viewport"')).toBeLessThan(head.indexOf(links[0]));
+    for (const l of links) {
+      expect(l).toMatch(/href="\/posters\/door-(day|night)-(portrait|landscape)\.webp"/);
+      expect(l).toMatch(/rel="preload"/);
+      expect(l).toMatch(/as="image"/);
+      expect(l).toMatch(/fetchpriority="high"/i);
+      expect(l).toMatch(/media="\(prefers-color-scheme: (light|dark)\) and /);
+    }
+    const visit = await request.get("/visit");
+    expect(visit.headers()["link"] ?? "").not.toContain("/posters/");
+    expect(await visit.text()).not.toContain("/posters/");
+  });
+
+  test("a visit to the homepage downloads one poster: the door by day (light scheme) in the shape of #view", async ({ page }, testInfo) => {
+    // That project is the Desktop Chrome descriptor with isMobile bolted on: its preload scanner reads the media at a
+    // 980 px layout and also fetches the landscape poster. Real phone descriptors (iPhones here, Pixel 5 checked by
+    // hand) fetch one.
+    test.skip(testInfo.project.name === "chromium-390", "preload scanner without the meta viewport");
+    const posters: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/posters/")) posters.push(r.url().replace(/.*\/posters\//, "")); });
+    await page.goto("/", { waitUntil: "networkidle" });
+    // One file: the preload's shape guess and the CSS's shape agree here, and no default rule fetches the other shape
+    expect(posters).toHaveLength(1);
+    expect(posters[0]).toMatch(/^door-day-(portrait|landscape)\.webp$/);
+  });
 });
 
 test("GET /admin is refused with 403", async ({ request }) => {

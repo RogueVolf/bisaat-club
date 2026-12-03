@@ -7,7 +7,7 @@ import { placeHotspots } from "./hotspots";
 import { EYE } from "./math";
 
 type Vec3 = [number, number, number];
-/** The sign on the reception wall uses the same file as the header <img>, so it comes from cache. */
+/** The sign on the reception wall: its own 1024x256 file (WebGL1 mipmaps need power-of-two sides), not the header's logo.webp. */
 const SIGN_LOGO_URL = '/brand/sign.webp';
 interface Walk { t0: number; dur: number; x0: number; z0: number; y0: number; p0: number; x1: number; z1: number; dy: number; p1: number; ly: number; lp: number; steps: number }
 
@@ -51,7 +51,7 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
   };
 
   /* ---------- On-demand frame scheduling ---------- */
-  let dirty = true, raf = 0, stopped = false;
+  let dirty = true, raf = 0, stopped = false, liveTimer: ReturnType<typeof setTimeout> | undefined;
   function kick() { if (!raf && !stopped && document.visibilityState !== 'hidden') raf = requestAnimationFrame(frame); }
   function invalidate() { dirty = true; kick(); }
 
@@ -98,6 +98,8 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
     const dy = ((z.yaw - cam.yaw + 540) % 360) - 180, d = Math.hypot(z.cam[0] - cam.x, z.cam[1] - cam.z);
     walk = { t0: performance.now(), dur: reduce ? 1 : Math.max(1500, d * 560), x0: cam.x, z0: cam.z, y0: cam.yaw, p0: cam.pitch, x1: z.cam[0], z1: z.cam[1], dy: dy, p1: z.pitch, ly: look.yaw, lp: look.pitch, steps: Math.max(2, Math.round(d / .7)) };
     at = id; fill(id); invalidate(); hint.style.opacity = '0';
+    /* Without WebGL the poster is the only picture of the room, so it follows the card */
+    if (!ok) html.dataset.zone = id;
   }
   spots.forEach(function (s) { on(s, 'click', function () { go(s.dataset.go ?? ''); }); });
   on(nextBtn, 'click', function () { go(ORDER[(ORDER.indexOf(at) + 1) % ORDER.length]); });
@@ -135,6 +137,11 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
     if (dirty) { dirty = false; if (ok) {
       renderer.render(camera(), day);
       if (window.__bisaatFirstFrame === undefined) window.__bisaatFirstFrame = performance.now();
+      /* The room poster (#view's background) shows until the first frame; this fades the live view in over it.
+         Per canvas, not per window: coming back to / from an inner page makes a new canvas. */
+      if (canvas.dataset.ready === undefined) { canvas.dataset.ready = '';
+        /* Once the fade is over the poster is hidden for good, so a day/night switch does not fetch another one */
+        liveTimer = setTimeout(function () { view.dataset.live = ''; }, 400); }
       const placed = placeHotspots({ spots: placeable.map((s) => ({ id: s.id, at: s.at })), current: at, walking: !!walk, W, H, camX: cam.x, camZ: cam.z, yawNow: cam.yaw + look.yaw, project: (p) => renderer.project(p) });
       /* Write a spot's hidden flag, class and transform only when they change */
       placed.forEach(function (p, i) { const sp = placeable[i], s = sp.el, w = spotWrites(sp.last, spotDom(p));
@@ -150,6 +157,7 @@ export function startWalkthrough(root: HTMLElement, content: WalkthroughContent,
   return function cleanup() {
     stopped = true;
     cancelAnimationFrame(raf); raf = 0;
+    clearTimeout(liveTimer);
     listeners.forEach(([t, type, fn]) => t.removeEventListener(type, fn));
     listeners.length = 0;
     if (ro) ro.disconnect();

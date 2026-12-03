@@ -37,7 +37,7 @@ export function createProceduralRenderer(): RoomRenderer {
     const mn: number[] = [], mx: number[] = [], lp: number[] = []; r.casters.forEach(function (c) { mn.push(c[0][0], c[0][1], c[0][2]); mx.push(c[1][0], c[1][1], c[1][2]); }); r.lamps.forEach(function (l) { lp.push(l[0], l[1], l[2], l[3]); });
     g.uniform3fv(g.getUniformLocation(prog, 'uBmin'), new Float32Array(mn)); g.uniform3fv(g.getUniformLocation(prog, 'uBmax'), new Float32Array(mx)); g.uniform4fv(g.getUniformLocation(prog, 'uLamp'), new Float32Array(lp));
     count = r.verts.length / r.STRIDE;
-    // The sign on the ink-blue reception wall uses the same logo image as the header
+    // The sign on the ink-blue reception wall (public/brand/sign.webp, power-of-two for the mipmaps)
     const t = g.createTexture(); tex = t; g.bindTexture(g.TEXTURE_2D, t);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([243, 235, 221, 0]));
     g.uniform1i(g.getUniformLocation(prog, 'uLogo'), 0);

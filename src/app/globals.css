@@ -17,9 +17,52 @@ html:has(#stage),html:has(#stage) body,html:has(#lost),html:has(#lost) body{heig
 #mode,#menubtn,#menuclose{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(243,235,221,.45);border-radius:50%;background:none;color:var(--cream);cursor:pointer}
 #mode svg,#menubtn svg,#menuclose svg{width:20px;height:20px}
 html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
-#view{grid-area:view;position:relative;min-height:0;overflow:hidden;background:#141b2c;touch-action:none;cursor:grab}
+#view{grid-area:view;position:relative;min-height:0;overflow:hidden;background:#141b2c;touch-action:none;cursor:grab;container-type:size}
+/* Room posters (npm run posters): a picture of the zone and mode in the link, under the canvas until its first frame,
+   and for good without WebGL. data-zone comes from the <head> script; a value with no rule shows the door.
+   The shape follows #view itself, not the window: the room camera switches from a 60° to a 72°+ vertical angle
+   when the view becomes taller than wide (src/walkthrough/posters.ts), and on a phone that depends on the card. */
+#view::before{content:"";position:absolute;inset:0;background:center/cover no-repeat;pointer-events:none}
+/* Both shapes sit behind container queries: WebKit resolves styles once before #view has a size, and an
+   unconditional default would start a download of the wrong shape there */
+@container not (min-aspect-ratio:1/1){
+  #view::before{background-image:url(/posters/door-day-portrait.webp)}
+  html[data-mode="night"] #view::before{background-image:url(/posters/door-night-portrait.webp)}
+  html[data-zone="door"][data-mode="day"] #view::before{background-image:url(/posters/door-day-portrait.webp)}
+  html[data-zone="door"][data-mode="night"] #view::before{background-image:url(/posters/door-night-portrait.webp)}
+  html[data-zone="ps5"][data-mode="day"] #view::before{background-image:url(/posters/ps5-day-portrait.webp)}
+  html[data-zone="ps5"][data-mode="night"] #view::before{background-image:url(/posters/ps5-night-portrait.webp)}
+  html[data-zone="race"][data-mode="day"] #view::before{background-image:url(/posters/race-day-portrait.webp)}
+  html[data-zone="race"][data-mode="night"] #view::before{background-image:url(/posters/race-night-portrait.webp)}
+  html[data-zone="games"][data-mode="day"] #view::before{background-image:url(/posters/games-day-portrait.webp)}
+  html[data-zone="games"][data-mode="night"] #view::before{background-image:url(/posters/games-night-portrait.webp)}
+  html[data-zone="lib"][data-mode="day"] #view::before{background-image:url(/posters/lib-day-portrait.webp)}
+  html[data-zone="lib"][data-mode="night"] #view::before{background-image:url(/posters/lib-night-portrait.webp)}
+  html[data-zone="desk"][data-mode="day"] #view::before{background-image:url(/posters/desk-day-portrait.webp)}
+  html[data-zone="desk"][data-mode="night"] #view::before{background-image:url(/posters/desk-night-portrait.webp)}
+}
+@container (min-aspect-ratio:1/1){
+  #view::before{background-image:url(/posters/door-day-landscape.webp)}
+  html[data-mode="night"] #view::before{background-image:url(/posters/door-night-landscape.webp)}
+  html[data-zone="door"][data-mode="day"] #view::before{background-image:url(/posters/door-day-landscape.webp)}
+  html[data-zone="door"][data-mode="night"] #view::before{background-image:url(/posters/door-night-landscape.webp)}
+  html[data-zone="ps5"][data-mode="day"] #view::before{background-image:url(/posters/ps5-day-landscape.webp)}
+  html[data-zone="ps5"][data-mode="night"] #view::before{background-image:url(/posters/ps5-night-landscape.webp)}
+  html[data-zone="race"][data-mode="day"] #view::before{background-image:url(/posters/race-day-landscape.webp)}
+  html[data-zone="race"][data-mode="night"] #view::before{background-image:url(/posters/race-night-landscape.webp)}
+  html[data-zone="games"][data-mode="day"] #view::before{background-image:url(/posters/games-day-landscape.webp)}
+  html[data-zone="games"][data-mode="night"] #view::before{background-image:url(/posters/games-night-landscape.webp)}
+  html[data-zone="lib"][data-mode="day"] #view::before{background-image:url(/posters/lib-day-landscape.webp)}
+  html[data-zone="lib"][data-mode="night"] #view::before{background-image:url(/posters/lib-night-landscape.webp)}
+  html[data-zone="desk"][data-mode="day"] #view::before{background-image:url(/posters/desk-day-landscape.webp)}
+  html[data-zone="desk"][data-mode="night"] #view::before{background-image:url(/posters/desk-night-landscape.webp)}
+}
+/* Set by the controller once the live view has faded in: no poster downloads on a day/night switch */
+#stage #view[data-live]::before{background-image:none}
 #view:active{cursor:grabbing}
-#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0}
+#gl[data-ready]{opacity:1}
+@media (prefers-reduced-motion:no-preference){ #gl{transition:opacity .2s} }
 .spot{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;min-height:44px;padding:0;margin:-22px 0 0 -8px;border:0;background:none;color:var(--cream);font:600 13px var(--font-dm-sans),system-ui,sans-serif;cursor:pointer;will-change:transform}
 .spot i{width:16px;height:16px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 5px rgba(243,235,221,.28),0 2px 8px rgba(0,0,0,.35);flex:none}
 .spot span{padding:5px 11px;border-radius:999px;background:rgba(31,42,68,.92);white-space:nowrap}
@@ -44,7 +87,7 @@ html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
 #more[hidden]{display:none}
 #find{justify-content:flex-end;font-weight:600;text-align:right}
 #more[hidden]+#find{justify-content:center;text-align:center}
-#nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:15px;line-height:1.5}
+#nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;font-size:15px;line-height:1.5;background:rgba(31,42,68,.78)}
 /* Small iPhones (SE, mini): tighten the sheet so the room keeps most of the screen */
 @media (max-height:740px){ #copy{min-height:100px} #title{font-size:24px} #rule{margin-top:6px} #body{margin-top:6px;font-size:13.5px;line-height:1.38} #price{margin-top:3px;font-size:13px} #actions{margin-top:6px} #next,#book{min-height:44px} #top{min-height:52px} #brand{height:36px;width:144px} }
 /* Narrow phones: smaller logo and tighter gaps so the status, toggle and menu button fit beside it */

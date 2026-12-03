@@ -23,6 +23,11 @@ describe("parseDeepLink", () => {
 
 /** Runs the inline <head> script against a fake page and returns the data-mode it sets. */
 function runBoot(hash: string, prefersDark: boolean | null, stored: string | null | "throws" = null): string | undefined {
+  return runBootData(hash, prefersDark, stored).mode;
+}
+
+/** Runs the inline <head> script against a fake page and returns everything it sets on <html>. */
+function runBootData(hash: string, prefersDark: boolean | null, stored: string | null | "throws" = null): Record<string, string> {
   const html = { dataset: {} as Record<string, string> };
   const win = { matchMedia: prefersDark === null ? undefined : (q: string) => ({ matches: q === "(prefers-color-scheme: dark)" && prefersDark }) };
   const storage = {
@@ -32,7 +37,7 @@ function runBoot(hash: string, prefersDark: boolean | null, stored: string | nul
     },
   };
   new Function("location", "window", "document", "localStorage", MODE_BOOT_SCRIPT)({ hash }, win, { documentElement: html }, storage);
-  return html.dataset.mode;
+  return html.dataset;
 }
 
 describe("MODE_BOOT_SCRIPT (sets data-mode before first paint, same rules as the controller's start)", () => {
@@ -47,6 +52,18 @@ describe("MODE_BOOT_SCRIPT (sets data-mode before first paint, same rules as the
       expect(runBoot(hash, dark, stored)).toBe(expected);
     },
   );
+  it.each([...hashes, "#ps5", "#race-night", "#games-day", "#desk", "#Lib", "#lib2", "#2lib", "#-lib", "#lib<x"])(
+    "%s sets data-zone for the poster like parseDeepLink picks the zone (unknown is the door)",
+    (hash) => {
+      const zone = runBootData(hash, false).zone;
+      expect(zone).toMatch(/^[a-z][a-z0-9]*$/);
+      // CSS only knows the zone ids; any other value shows the door poster, as parseDeepLink falls back to the door
+      expect(ids.includes(zone) ? zone : "door").toBe(parseDeepLink(hash, ids).zone ?? "door");
+    },
+  );
+  it("sets data-zone even when storage and matchMedia are missing", () => {
+    expect(runBootData("#lib", null, "throws").zone).toBe("lib");
+  });
   it("is a single self-contained statement with no closing script tag", () => {
     expect(MODE_BOOT_SCRIPT).not.toMatch(/<\/script/i);
     expect(MODE_BOOT_SCRIPT.length).toBeLessThan(400);

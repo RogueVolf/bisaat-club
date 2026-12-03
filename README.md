@@ -54,6 +54,7 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript |
 | `npm test` | Unit tests plus the Docker-backed integration test (needs MongoDB running and `MONGODB_URI_TEST`) |
 | `npm run test:e2e` | Playwright smoke tests: the main suite (builds and serves on port 3200; WebKit iPhone 13 and iPhone SE, plus a 390x844 Chromium sanity project), then the database-down fallback suite (`playwright.fallback.config.ts`, port 3201, same build, MongoDB unreachable) |
+| `npm run posters [url]` | Screenshots every zone, day and night, in two shapes from the production build (serves it on port 3200, or uses the given URL) into `public/posters/*.webp`, each under 40 KB: the picture shown until the live view draws |
 | `npm run measure:load [url]` | Median ttfb/fcp/lcp/dcl/load on `/` and `/visit`, throttled phone and laptop profiles (default `http://localhost:3200`) |
 | `npm run measure:iphone` | Frame-time and load measurements for iPhone-class devices |
 | `npm run seed` | Seed MongoDB (see below) |
@@ -72,6 +73,8 @@ First e2e run: `npx playwright install webkit chromium`.
 - creates and fills the `pages` and `events` collections only when they are empty.
 
 Use it on an existing database (including a Docker volume seeded earlier) after pulling new code, and in deploy scripts.
+
+The room posters in `public/posters/` are made from the seed's camera poses. If you change a zone's pose (`cam`, `yaw`, `pitch`) in `src/content/seed.ts` or in the database, rerun `npm run posters` against a build that serves those poses.
 
 ## Changing content without a deploy
 
@@ -156,6 +159,8 @@ The day/night choice is remembered in the browser's `localStorage` under the key
 ### Swapping the scene (photos or a modelled room)
 
 `src/scene/types.ts` defines `RoomRenderer`: `init(canvas, opts)` (return `false` if unsupported), `resize`, `render(camera, day)`, `project(worldPoint)` and `dispose`. Today's implementation is `src/scene/procedural/` (geometry, shader, renderer). The walk-through controller only talks to this interface, so to use 360 degree photos or a modelled scene, write another `RoomRenderer` and pass it to `startWalkthrough` in `src/components/Walkthrough.tsx` in place of `createProceduralRenderer()`. Camera poses and hotspot positions come from zone data (`cam`, `yaw`, `pitch`, `at`), so a new renderer must honour the same coordinate system, or the zone data be updated.
+
+After changing the room or the zones' camera poses (in `src/content/seed.ts` or in the database), run `npm run build && npm run posters` and commit `public/posters/`: the posters are still pictures of the room, shown under the canvas until its first frame (and instead of it without WebGL), and would otherwise fade into a different view.
 
 ## Open questions for the owner
 

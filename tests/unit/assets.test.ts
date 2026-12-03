@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(__dirname, "../..");
@@ -21,6 +22,13 @@ describe("asset budgets", () => {
     const file = path.join(root, "public/brand/sign.webp");
     expect(existsSync(file)).toBe(true);
     expect(statSync(file).size).toBeLessThanOrEqual(40960);
+  });
+
+  it("room sign texture has power-of-two sides (WebGL1 cannot mipmap anything else; it renders black)", async () => {
+    const { width = 0, height = 0 } = await sharp(path.join(root, "public/brand/sign.webp")).metadata();
+    const pot = (n: number) => n > 0 && (n & (n - 1)) === 0;
+    expect(pot(width), `width ${width}`).toBe(true);
+    expect(pot(height), `height ${height}`).toBe(true);
   });
 
   it("app icon is at most 10 KB", () => {

@@ -43,10 +43,13 @@ export function storeMode(mode: Mode): void {
  * Inline <head> script (layout.tsx) that sets `html[data-mode]` before first paint, with the same rules
  * as initialMode: a `#...-night` / `#...-day` link (as in parseDeepLink), else the stored choice, else
  * prefers-color-scheme. Without it a dark-mode phone painted the cream sheet, then faded to ink.
+ * It also sets `html[data-zone]` to the link's first part (or "door"), which picks the room poster in
+ * globals.css; CSS only has rules for the known zone ids, so anything else shows the door, as in parseDeepLink.
  * Kept in sync with parseDeepLink and initialMode by tests/unit/walkthrough/deep-link.test.ts.
  */
 export const MODE_BOOT_SCRIPT =
-  "try{var p=(location.hash||'').slice(1).split('-'),s;try{s=localStorage.getItem('" + MODE_KEY + "')}catch(e){}" +
-  "document.documentElement.dataset.mode=p.indexOf('night')>=0?'night':p.indexOf('day')>=0?'day':" +
+  "try{var p=(location.hash||'').slice(1).split('-'),d=document.documentElement.dataset,s;" +
+  "d.zone=/^[a-z][a-z0-9]*$/.test(p[0])?p[0]:'door';try{s=localStorage.getItem('" + MODE_KEY + "')}catch(e){}" +
+  "d.mode=p.indexOf('night')>=0?'night':p.indexOf('day')>=0?'day':" +
   "s=='night'||s=='day'?s:" +
   "window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'}catch(e){}";
