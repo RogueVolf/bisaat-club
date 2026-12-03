@@ -1,13 +1,17 @@
+import Link from "next/link";
 import type { Settings } from "@/content/schema";
 import { formatOpensLabel, isOpen } from "@/content/format";
+import { Menu } from "./Menu";
+import { MenuButton } from "./MenuButton";
 import { ModeToggle } from "./ModeToggle";
 import { OpeningStatus } from "./OpeningStatus";
 
-export function Header({ settings }: { settings: Settings }) {
+export function Header({ settings, home }: { settings: Settings; home: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  const logo = <img id="brand" src="/brand/logo.png" alt="Bisaat Club" />;
   return (
     <header id="top">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img id="brand" src="/brand/logo.png" alt="Bisaat Club" />
+      {home ? logo : <Link id="home" href="/">{logo}</Link>}
       <div id="right">
         <div id="open">
           <OpeningStatus
@@ -20,8 +24,11 @@ export function Header({ settings }: { settings: Settings }) {
             initiallyOpen={isOpen(settings.openingAt, Date.now())}
           />
         </div>
-        <ModeToggle />
+        {/* On the homepage the walk-through controller drives the toggle (it also relights the room) */}
+        <ModeToggle standalone={!home} />
+        <MenuButton />
       </div>
+      <Menu />
     </header>
   );
 }

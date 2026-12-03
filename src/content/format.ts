@@ -18,3 +18,8 @@ export function formatOpensLabel(openingAt: string, tz: string): string {
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return `Opens ${get("weekday")} ${get("day")} ${get("month")}`;
 }
+
+/** Text of a zone card's page link ("More about Sim rigs →"); the server render and the controller share it. */
+export function moreLabel(zone: { spotLabel: string | null; title: string }): string {
+  return `More about ${zone.spotLabel ?? zone.title} →`;
+}

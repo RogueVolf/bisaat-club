@@ -1,6 +1,28 @@
-export function ModeToggle() {
+"use client";
+
+import { useEffect } from "react";
+
+/**
+ * Day/evening toggle. On the homepage the walk-through controller wires it, because it also relights the
+ * room. On inner pages (`standalone`) it flips `html[data-mode]` itself and follows the system setting,
+ * the same rules as the controller; the pre-paint script in the layout sets the first value.
+ */
+export function ModeToggle({ standalone = false }: { standalone?: boolean }) {
+  useEffect(() => {
+    if (!standalone || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => {
+      document.documentElement.dataset.mode = e.matches ? "night" : "day";
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [standalone]);
+  const toggle = () => {
+    const html = document.documentElement;
+    html.dataset.mode = html.dataset.mode === "night" ? "day" : "night";
+  };
   return (
-    <button id="mode" aria-label="Switch between day and evening lighting">
+    <button id="mode" type="button" aria-label="Switch between day and evening lighting" onClick={standalone ? toggle : undefined}>
       <svg id="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4"></circle>
         <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>

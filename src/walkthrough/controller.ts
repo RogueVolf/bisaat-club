@@ -1,5 +1,6 @@
 import type { SiteContent, Zone } from "@/content/schema";
 import type { CameraState, RoomRenderer } from "@/scene/types";
+import { moreLabel } from "@/content/format";
 import { parseDeepLink } from "./deep-link";
 import { needsFrame, resolutionStep, spotDom, spotWrites, type SpotCache } from "./frame";
 import { placeHotspots } from "./hotspots";
@@ -32,7 +33,7 @@ export function startWalkthrough(root: HTMLElement, content: SiteContent, render
   };
   const view = el('view'), canvas = el<HTMLCanvasElement>('gl'), hint = el('hint');
   const kicker = el('kicker'), title = el('title'), body = el('body'), price = el('price');
-  const modeBtn = el('mode'), nextBtn = el('next'), nogl = el('nogl');
+  const modeBtn = el('mode'), nextBtn = el('next'), nogl = el('nogl'), more = el<HTMLAnchorElement>('more');
   const html = document.documentElement;
 
   /* Zone order comes from `order`, not from the caller's array order */
@@ -82,7 +83,10 @@ export function startWalkthrough(root: HTMLElement, content: SiteContent, render
   const placeable = spots.flatMap((s) => { const z = ZONES.get(s.dataset.go ?? ''); return z && z.at ? [{ el: s, id: z.id, at: z.at as Vec3, last: {} as SpotCache }] : []; });
   /* A spot with no position in the room can never be placed, so it never shows */
   spots.forEach(function (s) { if (!placeable.some((p) => p.el === s)) s.hidden = true; });
-  function fill(id: string) { const z = ZONES.get(id)!; kicker.textContent = z.kicker; title.textContent = z.title; body.textContent = z.body; price.textContent = z.price; }
+  function fill(id: string) { const z = ZONES.get(id)!; kicker.textContent = z.kicker; title.textContent = z.title; body.textContent = z.body; price.textContent = z.price;
+    /* The zone's page link: hidden (and not a link) for a zone with no page */
+    more.textContent = moreLabel(z); more.hidden = !z.pageSlug;
+    if (z.pageSlug) more.href = '/' + z.pageSlug; else more.removeAttribute('href'); }
   function go(id: string) {
     const z = ZONES.get(id);
     if (!z) return;

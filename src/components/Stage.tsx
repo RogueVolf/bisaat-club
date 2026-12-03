@@ -8,7 +8,7 @@ export function Stage({ content }: { content: SiteContent }) {
   const first = zones[0];
   return (
     <div id="stage">
-      <Header settings={content.settings} />
+      <Header settings={content.settings} home />
       <div id="view">
         <canvas id="gl" aria-label="A first-person view inside the Bisaat Club room. Drag to look around."></canvas>
         <div id="nogl">This view needs WebGL, which this browser has switched off. Everything you need is below.</div>

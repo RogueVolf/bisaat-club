@@ -1,4 +1,5 @@
 import type { Settings, Zone } from "@/content/schema";
+import { moreLabel } from "@/content/format";
 
 export function Sheet({ zone, settings }: { zone: Zone; settings: Settings }) {
   return (
@@ -16,9 +17,15 @@ export function Sheet({ zone, settings }: { zone: Zone; settings: Settings }) {
           {settings.bookingLabel}
         </a>
       </div>
-      <a id="find" target="_blank" rel="noopener" href={settings.mapsUrl}>
-        {`Find us · ${settings.shortAddress}`}
-      </a>
+      {/* One row on phones: the zone's page link on the left, the map link on the right */}
+      <div id="links">
+        <a id="more" href={zone.pageSlug ? `/${zone.pageSlug}` : undefined} hidden={!zone.pageSlug}>
+          {moreLabel(zone)}
+        </a>
+        <a id="find" target="_blank" rel="noopener" href={settings.mapsUrl}>
+          {`Find us · ${settings.shortAddress}`}
+        </a>
+      </div>
     </div>
   );
 }
