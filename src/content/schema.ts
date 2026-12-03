@@ -88,8 +88,8 @@ export const PageSchema = z
     description: z.string().min(1).max(160),
     heading: z.string().min(1),
     intro: z.string().min(1),
-    sections: z.array(z.object({ heading: z.string(), body: z.string() }).strict()),
-    faq: z.array(z.object({ question: z.string(), answer: z.string() }).strict()).optional(),
+    sections: z.array(z.object({ heading: z.string().min(1), body: z.string().min(1) }).strict()),
+    faq: z.array(z.object({ question: z.string().min(1), answer: z.string().min(1) }).strict()).optional(),
   })
   .strict();
 

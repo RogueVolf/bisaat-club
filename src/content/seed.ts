@@ -107,7 +107,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Board games and chai",
-          body: "The chill zone is the middle of the room. Pick a table, open a box and lose track of the afternoon. It is the heart of our third space.",
+          body: "The chill zone is the middle of the room. Pick a table, open a box and lose track of the afternoon.",
         },
         {
           heading: "Reading room",
@@ -128,15 +128,15 @@ export const SEED: SiteContent = {
       sections: [
         {
           heading: "The rigs",
-          body: "Both cockpits are F1-style, so you sit low and race properly. Take the PS5 rig or the Xbox rig, whichever suits the game you want.",
+          body: "There is one cockpit on PS5 and one on Xbox. Take whichever suits the game you want.",
         },
         {
           heading: "The games",
-          body: "Gran Turismo 7 and F1 25 are ready to go. Whether you want clean laps in a road car or wheel-to-wheel racing in a Formula 1 car, there is a seat for it.",
+          body: "Gran Turismo 7 and F1 25 are the games on the rigs.",
         },
         {
           heading: "Prices and booking",
-          body: "Rigs are charged by the hour, with weekday and weekend rates. The price list shows both rates for the PS5 and Xbox rigs. Weekends fill up first, so book ahead on WhatsApp if you have a time in mind.",
+          body: "Rigs are charged by the hour, with weekday and weekend rates. The price list shows both rates for the PS5 and Xbox rigs. To fix a time, book ahead on WhatsApp.",
         },
       ],
     },
@@ -149,11 +149,11 @@ export const SEED: SiteContent = {
       sections: [
         {
           heading: "Stay for hours",
-          body: "Nobody hurries you here. Pick a table, a sofa or a bean bag and settle in for the afternoon with friends, or on your own.",
+          body: "Stay as long as you like. Pick a table and settle in with friends, or on your own.",
         },
         {
           heading: "One rule: no laptops",
-          body: "Work stays at the door, which keeps the room for conversation, games and books. The house rules on the visit page cover the rest.",
+          body: "Laptops are not allowed, so the room is for games, books and company. The house rules on the visit page cover the rest.",
         },
         {
           heading: "Board games and the chill-zone pass",
@@ -170,11 +170,11 @@ export const SEED: SiteContent = {
       title: "Prices: PS5, sim racing and board games in Bangalore",
       description: "Bisaat Club price list: PS5 per hour, sim racing rigs, the chill-zone pass, Student Hour and a free library. Weekday and weekend rates, Frazer Town.",
       heading: "Prices",
-      intro: "Simple hourly rates for gaming, with one rate for weekdays and another for weekends. The full list is below, straight from the club.",
+      intro: "Hourly rates for gaming, with weekday and weekend rates. The full list is below, straight from the club.",
       sections: [
         {
           heading: "How it works",
-          body: "Gaming is charged by the hour. Weekend rates are a little higher than weekday rates, and the list below shows both side by side.",
+          body: "Gaming is charged by the hour. Weekday and weekend rates can differ, and the list below shows both side by side.",
         },
         {
           heading: "Student Hour and the chill-zone pass",
@@ -182,7 +182,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "The library is free",
-          body: "Reading is always free, and nobody has to buy anything to stay. Payment details are on the visit page.",
+          body: "Reading is always free. Payment details are on the visit page.",
         },
       ],
     },
@@ -205,14 +205,14 @@ export const SEED: SiteContent = {
     },
     {
       slug: "events",
-      title: "Events at Bisaat Club: board game nights in Bangalore",
-      description: "Upcoming events at Bisaat Club in Frazer Town, Bangalore: board game nights and more. Follow us on Instagram for what is next.",
+      title: "Events at Bisaat Club in Frazer Town, Bangalore",
+      description: "Upcoming events at Bisaat Club in Frazer Town, Bangalore, posted here and on Instagram.",
       heading: "Events",
       intro: "Upcoming events at the club are listed below, and past ones drop off by themselves.",
       sections: [
         {
           heading: "Staying in the loop",
-          body: "When there is nothing listed, check our Instagram for what is coming. Plans change, and that is where we post first.",
+          body: "When there is nothing listed, check our Instagram for what is coming.",
         },
       ],
     },

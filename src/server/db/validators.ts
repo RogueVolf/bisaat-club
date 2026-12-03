@@ -134,7 +134,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
           bsonType: "object",
           required: ["heading", "body"],
           additionalProperties: false,
-          properties: { heading: str, body: str },
+          properties: { heading: nonEmpty, body: nonEmpty },
         },
       },
       faq: {
@@ -143,7 +143,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
           bsonType: "object",
           required: ["question", "answer"],
           additionalProperties: false,
-          properties: { question: str, answer: str },
+          properties: { question: nonEmpty, answer: nonEmpty },
         },
       },
     },
