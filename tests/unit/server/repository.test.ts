@@ -14,6 +14,8 @@ function fakeDb(zones: unknown[], pricesOverride?: unknown[]) {
     settings: [{ _id: "site", ...SEED.settings }],
     zones,
     prices: pricesOverride ?? SEED.prices.map((p) => ({ _id: p.id, ...p })),
+    pages: SEED.pages.map((p) => ({ _id: p.slug, ...p })),
+    events: [],
   };
   return {
     collection: (name: string) => ({ find: () => ({ toArray: async () => data[name] }) }),

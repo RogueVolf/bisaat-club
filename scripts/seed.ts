@@ -27,6 +27,8 @@ export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<
     settings: [{ _id: "site", ...SEED.settings }],
     zones: SEED.zones.map((z) => ({ _id: z.id, ...z })),
     prices: SEED.prices.map((p) => ({ _id: p.id, ...p })),
+    pages: SEED.pages.map((p) => ({ _id: p.slug, ...p })),
+    events: SEED.events.map((e) => ({ _id: e.id, ...e })),
   };
   const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
 

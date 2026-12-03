@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SEED } from "@/content/seed";
 import { z } from "zod";
-import { SettingsSchema, ZoneSchema } from "@/content/schema";
+import { SettingsSchema, ZoneSchema, EventSchema } from "@/content/schema";
 import { COLLECTIONS, PATTERNS, VALIDATORS } from "@/server/db/validators";
 
 type Schema = { additionalProperties: boolean; required: string[] };
@@ -9,6 +9,22 @@ const schemaOf = (k: keyof typeof COLLECTIONS) =>
   (VALIDATORS[k] as { $jsonSchema: Schema }).$jsonSchema;
 
 describe("VALIDATORS", () => {
+  it("lists the new optional fields as properties, not as required", () => {
+    const settings = schemaOf("settings") as unknown as { properties: Record<string, object> };
+    for (const k of ["geo", "businessProfileUrl"]) {
+      expect(settings.properties).toHaveProperty(k);
+      expect(schemaOf("settings").required).not.toContain(k);
+    }
+    for (const k of ["paymentMethods", "houseRules"]) expect(schemaOf("settings").required).toContain(k);
+    const zones = schemaOf("zones") as unknown as { properties: Record<string, object> };
+    expect(zones.properties).toHaveProperty("pageSlug");
+    expect(schemaOf("zones").required).not.toContain("pageSlug");
+    expect(schemaOf("pages").required).not.toContain("faq");
+    expect(schemaOf("events").required).not.toContain("bookingUrl");
+    const addr = (settings.properties.address as { required: string[] }).required;
+    expect(addr).toContain("landmark");
+  });
+
   it("forbids additional properties on every collection", () => {
     for (const k of Object.keys(COLLECTIONS) as (keyof typeof COLLECTIONS)[]) {
       expect(schemaOf(k).additionalProperties).toBe(false);
@@ -20,6 +36,8 @@ describe("VALIDATORS", () => {
       settings: [{ _id: "site", ...SEED.settings }],
       zones: SEED.zones.map((z) => ({ _id: z.id, ...z })),
       prices: SEED.prices.map((p) => ({ _id: p.id, ...p })),
+      pages: SEED.pages.map((p) => ({ _id: p.slug, ...p })),
+      events: SEED.events.map((e) => ({ _id: e.id, ...e })),
     };
     for (const k of Object.keys(docs) as (keyof typeof docs)[]) {
       for (const d of docs[k]) {
@@ -54,6 +72,7 @@ describe("PATTERNS mirror the zod rules", () => {
       ["https://wa.me/919945205694?text=hi", "/book", "/", "/a/b?c=d#e"],
       ["javascript:alert(1)", "//evil.com", "/\\evil.com", "http://x.y", "book", "", "https://", "/a b", "/a\n", "data:text/html,hi"],
     ],
+    ["eventId", EventSchema.shape.id, ["quiz", "2026-night", "1a", "a-b-c"], ["", "-a", "A", "a b", "a_b", "a\n"]],
     ["zoneId", ZoneSchema.shape.id, ["ps5", "door", "a1"], ["", "5ps", "PS5", "a-b", "a b", "ps5\n"]],
   ];
   for (const [name, schema, good, bad] of cases) {

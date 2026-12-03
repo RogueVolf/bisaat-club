@@ -17,17 +17,21 @@ const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.orde
 
 export async function loadSiteContentFromDb(): Promise<SiteContent> {
   const db = await getReadDb();
-  const [settings, zones, prices] = await Promise.all([
+  const [settings, zones, prices, pages, events] = await Promise.all([
     db.collection(COLLECTIONS.settings).find({ _id: "site" as never }).toArray(),
     db.collection(COLLECTIONS.zones).find({}).toArray(),
     db.collection(COLLECTIONS.prices).find({}).toArray(),
+    db.collection(COLLECTIONS.pages).find({}).toArray(),
+    db.collection(COLLECTIONS.events).find({}).toArray(),
   ]);
   if (settings.length !== 1) throw new Error("settings document missing");
-  if (zones.length === 0 || prices.length === 0) throw new Error("content collections empty");
+  if (zones.length === 0 || prices.length === 0 || pages.length === 0) throw new Error("content collections empty");
   const raw = {
     settings: stripId(settings[0]),
     zones: zones.map(stripId),
     prices: prices.map(stripId),
+    pages: pages.map(stripId),
+    events: events.map(stripId),
   };
   assertSafeKeys(raw);
   const content = SiteContentSchema.parse(raw) as SiteContent;

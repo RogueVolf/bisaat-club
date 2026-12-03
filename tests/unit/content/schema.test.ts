@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SiteContentSchema, ZoneSchema, SettingsSchema } from "@/content/schema";
+import { SiteContentSchema, ZoneSchema, SettingsSchema, PageSchema, EventSchema } from "@/content/schema";
 import { SEED } from "@/content/seed";
 
 const REF_ZONES = {
@@ -106,5 +106,34 @@ describe("rejects", () => {
   });
   it("duplicate price ids", () => {
     expect(SiteContentSchema.safeParse({ ...SEED, prices: [SEED.prices[0], SEED.prices[0]] }).success).toBe(false);
+  });
+  it("an event ending when it starts", () => {
+    const e = { id: "quiz", title: "Quiz", startsAt: "2026-12-20T18:00:00+05:30", endsAt: "2026-12-20T18:00:00+05:30", description: "d", price: "Free", published: true };
+    expect(EventSchema.safeParse({ ...e, endsAt: "2026-12-20T20:00:00+05:30" }).success).toBe(true);
+    expect(EventSchema.safeParse(e).success).toBe(false);
+  });
+  it("an unknown page slug", () => {
+    expect(PageSchema.safeParse({ ...SEED.pages[0], slug: "nope" }).success).toBe(false);
+  });
+  it("a 161 character page description", () => {
+    expect(PageSchema.safeParse({ ...SEED.pages[0], description: "x".repeat(160) }).success).toBe(true);
+    expect(PageSchema.safeParse({ ...SEED.pages[0], description: "x".repeat(161) }).success).toBe(false);
+  });
+  it("latitude 91", () => {
+    expect(SettingsSchema.safeParse({ ...SEED.settings, geo: { latitude: 91, longitude: 77 } }).success).toBe(false);
+    expect(SettingsSchema.safeParse({ ...SEED.settings, geo: { latitude: 13, longitude: 77 } }).success).toBe(true);
+  });
+  it("settings without paymentMethods", () => {
+    const { paymentMethods, ...rest } = SEED.settings;
+    void paymentMethods;
+    expect(SettingsSchema.safeParse(rest).success).toBe(false);
+  });
+  it("a zone pageSlug that is not a page", () => {
+    expect(ZoneSchema.safeParse({ ...SEED.zones[1], pageSlug: "nope" }).success).toBe(false);
+  });
+  it("duplicate page slugs and event ids", () => {
+    expect(SiteContentSchema.safeParse({ ...SEED, pages: [SEED.pages[0], SEED.pages[0]] }).success).toBe(false);
+    const e = { id: "quiz", title: "Quiz", startsAt: "2026-12-20T18:00:00+05:30", endsAt: "2026-12-20T20:00:00+05:30", description: "d", price: "Free", published: true };
+    expect(SiteContentSchema.safeParse({ ...SEED, events: [e, e] }).success).toBe(false);
   });
 });

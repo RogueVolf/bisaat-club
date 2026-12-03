@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAGE_SLUGS } from "./pages";
 
 export const DAYS = [
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
@@ -31,6 +32,7 @@ export const SettingsSchema = z
         city: z.string(),
         region: z.string(),
         postalCode: z.string().optional(),
+        landmark: z.string().min(1),
         country: z.literal("IN"),
       })
       .strict(),
@@ -40,6 +42,13 @@ export const SettingsSchema = z
     bookingUrl,
     bookingLabel: z.string().min(1),
     mapsUrl: httpsUrl,
+    paymentMethods: z.array(z.string().min(1)).min(1),
+    houseRules: z.array(z.string().min(1)).min(1),
+    geo: z
+      .object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
+      .strict()
+      .optional(),
+    businessProfileUrl: httpsUrl.optional(),
   })
   .strict();
 
@@ -56,6 +65,7 @@ export const ZoneSchema = z
     yaw: z.number(),
     pitch: z.number(),
     at: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+    pageSlug: z.enum(PAGE_SLUGS).optional(),
   })
   .strict();
 
@@ -71,6 +81,35 @@ export const PriceItemSchema = z
   })
   .strict();
 
+export const PageSchema = z
+  .object({
+    slug: z.enum(PAGE_SLUGS),
+    title: z.string().min(1).max(70),
+    description: z.string().min(1).max(160),
+    heading: z.string().min(1),
+    intro: z.string().min(1),
+    sections: z.array(z.object({ heading: z.string(), body: z.string() }).strict()),
+    faq: z.array(z.object({ question: z.string(), answer: z.string() }).strict()).optional(),
+  })
+  .strict();
+
+export const EventSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+    title: z.string(),
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+    description: z.string(),
+    price: z.string(),
+    bookingUrl: bookingUrl.optional(),
+    published: z.boolean(),
+  })
+  .strict()
+  .refine((e) => Date.parse(e.endsAt) > Date.parse(e.startsAt), {
+    message: "endsAt must be after startsAt",
+    path: ["endsAt"],
+  });
+
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
 
 export const SiteContentSchema = z
@@ -78,6 +117,8 @@ export const SiteContentSchema = z
     settings: SettingsSchema,
     zones: z.array(ZoneSchema),
     prices: z.array(PriceItemSchema),
+    pages: z.array(PageSchema),
+    events: z.array(EventSchema),
   })
   .strict()
   .refine((c) => unique(c.zones.map((z) => z.id)), {
@@ -87,9 +128,25 @@ export const SiteContentSchema = z
   .refine((c) => unique(c.prices.map((p) => p.id)), {
     message: "price ids must be unique",
     path: ["prices"],
+  })
+  .refine((c) => unique(c.pages.map((p) => p.slug)), {
+    message: "page slugs must be unique",
+    path: ["pages"],
+  })
+  .refine((c) => unique(c.events.map((e) => e.id)), {
+    message: "event ids must be unique",
+    path: ["events"],
   });
 
 export type Settings = z.infer<typeof SettingsSchema>;
 export type Zone = z.infer<typeof ZoneSchema>;
 export type PriceItem = z.infer<typeof PriceItemSchema>;
-export type SiteContent = { settings: Settings; zones: Zone[]; prices: PriceItem[] };
+export type Page = z.infer<typeof PageSchema>;
+export type SiteEvent = z.infer<typeof EventSchema>;
+export type SiteContent = {
+  settings: Settings;
+  zones: Zone[];
+  prices: PriceItem[];
+  pages: Page[];
+  events: SiteEvent[];
+};

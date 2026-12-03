@@ -1,6 +1,10 @@
 // No `server-only` import: scripts/seed.ts uses this module.
 
-export const COLLECTIONS = { settings: "settings", zones: "zones", prices: "prices" } as const;
+import { PAGE_SLUGS } from "../../content/pages";
+
+export const COLLECTIONS = {
+  settings: "settings", zones: "zones", prices: "prices", pages: "pages", events: "events",
+} as const;
 
 const str = { bsonType: "string" };
 const int = { bsonType: ["int", "long"] };
@@ -19,6 +23,7 @@ export const PATTERNS = {
   httpsUrl: "^https://[^\\s/?#\\\\]+(?:[/?#]\\S*)?\\z",
   bookingUrl: "^(?:https://[^\\s/?#\\\\]+(?:[/?#]\\S*)?|/(?![/\\\\])\\S*)\\z",
   zoneId: "^[a-z][a-z0-9]*\\z",
+  eventId: "^[a-z0-9][a-z0-9-]*\\z",
 } as const;
 
 const pat = (pattern: string) => ({ bsonType: "string", pattern });
@@ -56,11 +61,11 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       openLabel: nonEmpty,
       address: {
         bsonType: "object",
-        required: ["line1", "street", "locality", "city", "region", "country"],
+        required: ["line1", "street", "locality", "city", "region", "landmark", "country"],
         additionalProperties: false,
         properties: {
           line1: str, street: str, locality: str, city: str, region: str,
-          postalCode: str, country: { enum: ["IN"] },
+          postalCode: str, landmark: nonEmpty, country: { enum: ["IN"] },
         },
       },
       shortAddress: str,
@@ -69,10 +74,22 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       bookingUrl: pat(PATTERNS.bookingUrl),
       bookingLabel: nonEmpty,
       mapsUrl: pat(PATTERNS.httpsUrl),
+      paymentMethods: { bsonType: "array", minItems: 1, items: nonEmpty },
+      houseRules: { bsonType: "array", minItems: 1, items: nonEmpty },
+      geo: {
+        bsonType: "object",
+        required: ["latitude", "longitude"],
+        additionalProperties: false,
+        properties: {
+          latitude: { bsonType: ["int", "long", "double"], minimum: -90, maximum: 90 },
+          longitude: { bsonType: ["int", "long", "double"], minimum: -180, maximum: 180 },
+        },
+      },
+      businessProfileUrl: pat(PATTERNS.httpsUrl),
     },
     [
       "openingAt", "timezone", "hours", "hoursText", "openLabel", "address", "shortAddress",
-      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "mapsUrl",
+      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "mapsUrl", "paymentMethods", "houseRules",
     ],
   ),
   zones: strict(
@@ -88,6 +105,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       yaw: num,
       pitch: num,
       at: { bsonType: ["array", "null"], minItems: 3, maxItems: 3, items: num },
+      pageSlug: { enum: [...PAGE_SLUGS] },
     },
     ["id", "order", "kicker", "title", "body", "price", "spotLabel", "cam", "yaw", "pitch", "at"],
   ),
@@ -102,6 +120,48 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       order: int,
     },
     ["id", "item", "weekdayRate", "weekendRate", "unit", "note", "order"],
+  ),
+  pages: strict(
+    {
+      slug: { enum: [...PAGE_SLUGS] },
+      title: { bsonType: "string", minLength: 1, maxLength: 70 },
+      description: { bsonType: "string", minLength: 1, maxLength: 160 },
+      heading: nonEmpty,
+      intro: nonEmpty,
+      sections: {
+        bsonType: "array",
+        items: {
+          bsonType: "object",
+          required: ["heading", "body"],
+          additionalProperties: false,
+          properties: { heading: str, body: str },
+        },
+      },
+      faq: {
+        bsonType: "array",
+        items: {
+          bsonType: "object",
+          required: ["question", "answer"],
+          additionalProperties: false,
+          properties: { question: str, answer: str },
+        },
+      },
+    },
+    ["slug", "title", "description", "heading", "intro", "sections"],
+  ),
+  // endsAt > startsAt cannot be expressed in $jsonSchema; the app's zod schema enforces it.
+  events: strict(
+    {
+      id: pat(PATTERNS.eventId),
+      title: str,
+      startsAt: pat(PATTERNS.openingAt),
+      endsAt: pat(PATTERNS.openingAt),
+      description: str,
+      price: str,
+      bookingUrl: pat(PATTERNS.bookingUrl),
+      published: { bsonType: "bool" },
+    },
+    ["id", "title", "startsAt", "endsAt", "description", "price", "published"],
   ),
 };
 
