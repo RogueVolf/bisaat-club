@@ -22,8 +22,12 @@ export async function GET(request: Request): Promise<Response> {
     console.error("content API: content failed schema validation");
     return error(500, "content_invalid");
   }
+  // Public payload: no page prose (nothing reads it from here) and never an unpublished event.
+  const { pages, ...rest } = parsed.data;
+  void pages;
+  const publicContent = { ...rest, events: rest.events.filter((e) => e.published) };
   return Response.json(
-    { content: parsed.data, source },
+    { content: publicContent, source },
     {
       headers: {
         "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",

@@ -137,3 +137,8 @@ test.describe("card size", () => {
     }
   });
 });
+
+test("the homepage payload carries no inner-page prose", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  for (const p of SEED.pages) expect(html, p.slug).not.toContain(p.intro.slice(0, 60));
+});

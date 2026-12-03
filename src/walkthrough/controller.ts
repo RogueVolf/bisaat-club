@@ -16,6 +16,9 @@ declare global {
   interface Window { __bisaatFirstFrame?: number }
 }
 
+/** All the controller reads; the page sends nothing else to the browser (no page prose, no events). */
+export type WalkthroughContent = Pick<SiteContent, "zones">;
+
 function ease(t: number) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
 /**
@@ -25,7 +28,7 @@ function ease(t: number) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t +
  * something to draw or animate and stops when the page is hidden. Returns a cleanup that undoes
  * everything it set up.
  */
-export function startWalkthrough(root: HTMLElement, content: SiteContent, renderer: RoomRenderer): () => void {
+export function startWalkthrough(root: HTMLElement, content: WalkthroughContent, renderer: RoomRenderer): () => void {
   const el = <T extends Element = HTMLElement>(id: string): T => {
     const e = root.querySelector<T>('#' + id);
     if (!e) throw new Error(`walkthrough: #${id} missing`);

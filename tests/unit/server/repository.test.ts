@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED } from "@/content/seed";
 
-vi.mock("next/cache", () => ({ unstable_cache: <T,>(fn: T) => fn }));
+const cache = vi.hoisted(() => ({ override: null as null | (() => Promise<unknown>), keys: [] as unknown[] }));
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>, keys: unknown) => {
+    cache.keys.push(keys);
+    return () => (cache.override ? cache.override() : fn());
+  },
+}));
 const getReadDb = vi.fn();
 vi.mock("@/server/db/client", () => ({ getReadDb: () => getReadDb() }));
 
@@ -170,6 +176,38 @@ describe("getSiteContent", () => {
     expect(line).toContain("events.1");
     expect(line).not.toContain("SECRET-TITLE");
     expect(line).not.toContain("e2");
+  });
+
+  it("uses a cache key that cannot collide with phase 1 entries", () => {
+    expect(cache.keys).toContainEqual(["site-content-v2"]);
+  });
+
+  it("serves the seed when the cache returns a phase-1-shaped entry", async () => {
+    const { pages, events, ...phase1 } = SEED;
+    void pages; void events;
+    const { paymentMethods, houseRules, ...oldSettings } = SEED.settings;
+    void paymentMethods; void houseRules;
+    cache.override = async () => ({ content: { ...phase1, settings: oldSettings }, source: "db" });
+    try {
+      const r = await getSiteContent();
+      expect(r.source).toBe("fallback");
+      expect(r.content).toEqual(SEED);
+    } finally {
+      cache.override = null;
+    }
+  });
+
+  it("falls back, without throwing, when settings in the DB lack paymentMethods", async () => {
+    const { paymentMethods, ...settings } = SEED.settings;
+    void paymentMethods;
+    const db = fakeDb(seedZones());
+    const base = db.collection;
+    db.collection = (n: string) =>
+      n === "settings" ? { find: () => ({ toArray: async () => [{ _id: "site", ...settings }] }) } : base(n);
+    getReadDb.mockResolvedValue(db);
+    const r = await getSiteContent();
+    expect(r.source).toBe("fallback");
+    expect(r.content).toEqual(SEED);
   });
 
   it("returns DB content when valid", async () => {

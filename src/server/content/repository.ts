@@ -83,7 +83,19 @@ async function load(): Promise<Result> {
   }
 }
 
-export const getSiteContent: () => Promise<Result> = unstable_cache(load, ["site-content"], {
+// "-v2": phase 1 stored a different content shape under "site-content"; a new key keeps a deploy
+// from serving those entries for up to a minute.
+const cachedLoad: () => Promise<Result> = unstable_cache(load, ["site-content-v2"], {
   revalidate: 60,
   tags: ["content"],
 });
+
+/** Cached content, re-checked on read: a cache entry of an older shape is never served. */
+export async function getSiteContent(): Promise<Result> {
+  const result = await cachedLoad();
+  if (!result || !SiteContentSchema.safeParse(result.content).success) {
+    console.warn("content: cached content has an unexpected shape, serving bundled seed");
+    return { content: SEED, source: "fallback" };
+  }
+  return result;
+}

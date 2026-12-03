@@ -23,7 +23,7 @@ export function Stage({ content }: { content: SiteContent }) {
         <div id="hint">Drag to look around. Tap a spot to walk there.</div>
       </div>
       <Sheet zone={first} settings={content.settings} />
-      <Walkthrough content={content} />
+      <Walkthrough content={{ zones: content.zones }} />
     </div>
   );
 }
