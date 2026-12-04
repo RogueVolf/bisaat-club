@@ -15,6 +15,7 @@ import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } f
 import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
+import { BookingConfirmed, isBookingConfirmedSlug, bookingConfirmedMetadata } from "@/server/hidden/BookingConfirmed";
 import { siteUrl } from "@/server/site-url";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -26,7 +27,9 @@ function asSlug(slug: string): PageSlug {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const slug = asSlug((await params).slug);
+  const raw = (await params).slug;
+  if (isBookingConfirmedSlug(raw)) return bookingConfirmedMetadata;
+  const slug = asSlug(raw);
   const { content } = await getSiteContent();
   const page = pageFor(content, slug);
   const title = pageTitle(page.title);
@@ -73,7 +76,9 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
 }
 
 export default async function InnerPage({ params }: Props) {
-  const slug = asSlug((await params).slug);
+  const raw = (await params).slug;
+  if (isBookingConfirmedSlug(raw)) return <BookingConfirmed settings={(await getSiteContent()).content.settings} />;
+  const slug = asSlug(raw);
   const [{ content }, h, base] = await Promise.all([getSiteContent(), headers(), siteUrl()]);
   const nonce = h.get("x-nonce") ?? undefined;
   const page = pageFor(content, slug);

@@ -19,6 +19,7 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { MONGODB_URI_READ: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500" },
+    // The hidden booking page is off here (empty slug), so fallback.spec can check it 404s when unset.
+    env: { MONGODB_URI_READ: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500", BOOKING_CONFIRMED_SLUG: "" },
   },
 });

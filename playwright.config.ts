@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_BOOKING_CONFIRMED_SLUG } from "./tests/e2e/hidden-slug";
 
 const PORT = 3200;
 // Deliberately not SITE_URL: a shell with a production SITE_URL must never point the tests at production.
@@ -29,5 +30,6 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    env: { BOOKING_CONFIRMED_SLUG: E2E_BOOKING_CONFIRMED_SLUG },
   },
 });
