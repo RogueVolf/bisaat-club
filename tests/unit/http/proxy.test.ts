@@ -178,4 +178,17 @@ describe("config", () => {
   it("has a matcher", () => {
     expect(config.matcher.length).toBeGreaterThan(0);
   });
+
+  // Next anchors each matcher source as a full-path regex.
+  const matches = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+
+  it("runs on pages and the API", () => {
+    for (const p of ["/", "/prices", "/api/content", "/postersx"]) expect(matches(p)).toBe(true);
+  });
+
+  it("skips static files whose headers come from next.config (brand assets and room posters)", () => {
+    for (const p of ["/brand/logo.svg", "/posters/desk-day-portrait.webp", "/_next/static/chunks/a.js", "/icon.png"]) {
+      expect(matches(p)).toBe(false);
+    }
+  });
 });

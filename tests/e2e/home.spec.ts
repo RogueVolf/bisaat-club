@@ -118,8 +118,11 @@ test.describe("room poster", () => {
     const html = await res.text();
     const head = html.slice(0, html.indexOf("</head>"));
     const links = [...head.matchAll(/<link[^>]*\/posters\/[^>]*>/g)].map((m) => m[0]);
-    // React writes a hoisted preload twice for some user agents (its resource preload and the element); same href
+    // Each once: four distinct files, no duplicate preload of the same file
+    expect(links).toHaveLength(4);
     expect(new Set(links.map((l) => l.match(/href="([^"]+)"/)![1])).size).toBe(4);
+    // Nor twice in the whole document (body or RSC payload as a second <link>)
+    expect(html.match(/<link[^>]*\/posters\//g)).toHaveLength(4);
     expect(head.indexOf('name="viewport"')).toBeLessThan(head.indexOf(links[0]));
     for (const l of links) {
       expect(l).toMatch(/href="\/posters\/door-(day|night)-(portrait|landscape)\.webp"/);

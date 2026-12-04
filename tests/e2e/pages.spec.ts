@@ -224,6 +224,18 @@ test("after /visit settles, the footer Library link shows the page at once, with
   expect(ms).toBeLessThan(300);
 });
 
+test("an inner page prefetches the other inner pages in full, but not the homepage", async ({ page }) => {
+  const full: string[] = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.searchParams.has("_rsc") && !r.headers()["next-router-prefetch"]) full.push(u.pathname);
+  });
+  await openAndSettle(page, "/visit", "/library");
+  expect(full).toContain("/prices");
+  // A full homepage prefetch would pull its poster preloads and room script onto this page
+  expect(full).not.toContain("/");
+});
+
 test("an early tap shows the loading state before the page arrives", async ({ page }) => {
   await page.route("**/prices*", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
