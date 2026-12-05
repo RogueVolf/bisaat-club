@@ -60,6 +60,10 @@ describe("footer", () => {
     expect(h).toContain('href="https://www.instagram.com/bisaatclub"');
     expect(h).toContain('href="https://wa.me/919945205694"');
   });
+  it("shows the phone number as a call link", () => {
+    expect(h).toContain('href="tel:+919945205694"');
+    expect(h).toContain("Call +91 99452 05694");
+  });
 });
 
 describe("page shell", () => {

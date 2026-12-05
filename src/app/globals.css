@@ -146,7 +146,7 @@ html[data-mode="night"] #inner #top{border-bottom:1px solid rgba(243,235,221,.14
 #foot nav a{display:flex;align-items:center;min-height:44px;color:var(--cream);font-weight:600;text-decoration:none}
 #foot address{display:grid;gap:4px;font-style:normal;color:rgba(243,235,221,.85)}
 #foot address b{color:var(--cream)}
-#social{display:flex;gap:24px;margin-top:10px;margin-bottom:0}
+#social{display:flex;flex-wrap:wrap;column-gap:24px;margin-top:10px;margin-bottom:0}
 #social a{display:flex;align-items:center;min-height:44px;color:var(--amber);font-weight:700}
 
 /* Inner-page blocks */
@@ -165,6 +165,7 @@ html[data-mode="night"] #page .opens{background:var(--amber);color:var(--ink)}
 #page dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0 0 8px}
 #page dt{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--kick);padding-top:3px}
 #page dd{margin:0}
+#page .facts dd a{display:inline-block;padding:10px 0;margin:-10px 0;font-weight:700}
 #page .maplink,#page .noevents a,#page .events a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 #page .rules ul,#page .zones{padding-left:20px;margin:0 0 14px}
 #page .rules li{margin:0 0 4px}

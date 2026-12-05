@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Settings } from "@/content/schema";
+import { formatPhone } from "@/content/format";
 import { PAGE_LINKS } from "@/content/pages";
 import { PendingPage } from "./PendingPage";
 
@@ -30,6 +31,7 @@ export function Footer({ settings }: { settings: Settings }) {
         <span>{`Hours: ${settings.hoursText}`}</span>
       </address>
       <p id="social">
+        <a href={`tel:${settings.whatsapp}`}>{`Call ${formatPhone(settings.whatsapp)}`}</a>
         <a href={`https://www.instagram.com/${settings.instagram}`} target="_blank" rel="noopener">
           Instagram
         </a>

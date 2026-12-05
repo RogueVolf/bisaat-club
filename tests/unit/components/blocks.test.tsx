@@ -64,6 +64,8 @@ describe("visit blocks", () => {
     expect(h).toContain("Kunafa World");
     expect(h).toContain("9 AM to 11 PM");
     expect(h).toContain(`href="${settings.mapsUrl.replace(/&/g, "&amp;")}"`);
+    expect(h).toContain('href="tel:+919945205694"');
+    expect(h).toContain("+91 99452 05694");
   });
   it("HouseRules lists each rule", () => {
     const h = renderToStaticMarkup(<HouseRules rules={settings.houseRules} />);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatOpensLabel, isOpen } from "@/content/format";
+import { formatCountdown, formatOpensLabel, formatPhone, isOpen } from "@/content/format";
 import { SEED } from "@/content/seed";
 
 describe("formatCountdown", () => {
@@ -29,5 +29,14 @@ describe("isOpen", () => {
   it("is true at the opening minute and after", () => {
     expect(isOpen(at, Date.parse(at))).toBe(true);
     expect(isOpen(at, Date.parse("2027-01-01T00:00:00+05:30"))).toBe(true);
+  });
+});
+
+describe("formatPhone", () => {
+  it("groups an Indian mobile number", () => {
+    expect(formatPhone("+919945205694")).toBe("+91 99452 05694");
+  });
+  it("leaves other numbers unchanged", () => {
+    expect(formatPhone("+4420794600")).toBe("+4420794600");
   });
 });
