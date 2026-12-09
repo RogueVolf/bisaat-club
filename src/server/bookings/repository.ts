@@ -485,15 +485,6 @@ export async function expireHolds(db: Db, now: number): Promise<number> {
   const at = new Date(now);
   const r = await bookingsCol(db).updateMany({ status: "held", holdExpiresAt: { $lte: at } }, { $set: { status: "expired" } });
   await locksCol(db).deleteMany({ expiresAt: { $lte: at } });
-  // A crash between taking the permanent locks and updating the status can leave locks (no expiry) on an
-  // expired or reversed booking, which would never lapse. Free them.
-  const permanent = await locksCol(db).distinct("bookingId", { expiresAt: { $exists: false } });
-  if (permanent.length) {
-    const dead = await bookingsCol(db)
-      .find({ _id: { $in: permanent }, status: { $in: ["expired", "reversed"] } }, { projection: { _id: 1 } })
-      .toArray();
-    if (dead.length) await locksCol(db).deleteMany({ bookingId: { $in: dead.map((d) => d._id) } });
-  }
   return r.modifiedCount;
 }
 

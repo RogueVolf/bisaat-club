@@ -17,8 +17,9 @@ const nextConfig: NextConfig = {
   // booking routes carry the files too; the glob is per route group).
   outputFileTracingIncludes: {
     // The off switch (src/server/bookings/open.ts) looks for the owner's QR on disk. On Vercel public/ is served
-    // from the CDN and is not in the functions' files, so it is traced into every route that checks it.
-    "/book": ["public/pay/upi-qr.png"],
+    // from the CDN and is not in the functions' files, so it is traced into every route.
+    // The site's Book buttons (src/server/bookings/cta.ts) run the same check on every page.
+    "/**": ["public/pay/upi-qr.png"],
     "/api/book/**": [
       "public/pay/upi-qr.png",
       "src/server/bookings/tessdata/eng.traineddata",
