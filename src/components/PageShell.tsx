@@ -1,4 +1,5 @@
 import type { Settings } from "@/content/schema";
+import { bookingCta } from "@/server/bookings/cta";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { PrefetchPages } from "./PrefetchPages";
@@ -8,18 +9,19 @@ import { PrefetchPages } from "./PrefetchPages";
  * `cta={false}` leaves out the booking button (the booking pages have their own actions).
  */
 export function PageShell({ settings, children, cta = true }: { settings: Settings; children: React.ReactNode; cta?: boolean }) {
+  const book = cta ? bookingCta(settings) : null;
   return (
     <div id="inner">
       <Header settings={settings} home={false} />
       <main id="page">
         {children}
-        {cta ? (
+        {book ? (
           <a
             className="cta"
-            href={settings.bookingUrl}
-            {...(settings.bookingUrl.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}
+            href={book.href}
+            {...(book.external ? { target: "_blank", rel: "noopener" } : {})}
           >
-            {settings.bookingLabel}
+            {book.label}
           </a>
         ) : null}
       </main>

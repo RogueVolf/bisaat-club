@@ -26,6 +26,21 @@ const REF_ZONES = {
 const REF_MAPS =
   "https://www.google.com/maps/search/?api=1&query=Gold+Mani+Business+Centre+Coles+Road+Frazer+Town+Bangalore";
 
+describe("settings written before phase 3", () => {
+  it("parses without `booking`, with the default, and keeps the owner's edits", () => {
+    const { booking: _b, ...old } = SEED.settings;
+    void _b;
+    const parsed = SettingsSchema.parse({
+      ...old, bookingUrl: "https://wa.me/919945205694", bookingLabel: "Book on WhatsApp",
+      businessProfileUrl: "https://business.google.com/n/x", geo: { latitude: 12.99, longitude: 77.62 },
+    });
+    expect(parsed.booking).toEqual(SEED.settings.booking);
+    expect(parsed.bookingUrl).toBe("https://wa.me/919945205694");
+    expect(parsed.businessProfileUrl).toBe("https://business.google.com/n/x");
+    expect(parsed.geo).toEqual({ latitude: 12.99, longitude: 77.62 });
+  });
+});
+
 describe("SEED", () => {
   it("parses and has ordered zone ids", () => {
     expect(() => SiteContentSchema.parse(SEED)).not.toThrow();

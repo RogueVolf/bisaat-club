@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { seedDatabase } from "../../scripts/seed";
 import { SEED } from "../../src/content/seed";
 import { resetEncryptionKeys } from "../../src/server/crypto/field-encryption";
-import { attachScreenshot, confirmBooking, getById, holdBooking, type Customer } from "../../src/server/bookings/repository";
+import { adminAddBooking, attachScreenshot, confirmBooking, getById, holdBooking, type Customer } from "../../src/server/bookings/repository";
 import { ipKey } from "../../src/server/bookings/crypto";
 
 const state = vi.hoisted(() => ({ db: null as unknown, failMail: false }));
@@ -90,6 +90,15 @@ describe.skipIf(!uri)("tick (integration)", () => {
     expect(msgs.map((m) => m.to).sort()).toEqual(["ayesha.k@example.com", "owner@example.com"]);
     expect(await runTick(NOW + 3 * MIN)).toMatchObject({ sent: 0, failed: 0 });
     expect(await files()).toHaveLength(2);
+  });
+
+  it("a customer address that fails validation is skipped, not retried", async () => {
+    const a = await adminAddBooking(db, { station: "ps5-sim", date: DATE, hours: [18], name: "Sana", email: "not-an-address" }, NOW);
+    const id = a.ok ? a.id : "";
+    await runTick(NOW + 2 * MIN);
+    expect((await getById(db, id))!.emails.confirmation).toEqual({ state: "skipped", attempts: 1 });
+    expect(await runTick(NOW + 3 * MIN)).toMatchObject({ sent: 0, failed: 0 });
+    expect(await files()).toHaveLength(0);
   });
 
   it("sendBookingEmails sends both now, so the tick has nothing left", async () => {

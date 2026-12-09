@@ -70,11 +70,12 @@ describe("priceFor / slotEnd / formatHour / lockId", () => {
 });
 
 describe("booking settings schema", () => {
-  it("SEED parses and requires booking", () => {
+  it("SEED parses, and a missing booking takes the default", () => {
     expect(SettingsSchema.safeParse(S).success).toBe(true);
     const { booking: _b, ...rest } = S;
     void _b;
-    expect(SettingsSchema.safeParse(rest).success).toBe(false);
+    const r = SettingsSchema.safeParse(rest);
+    expect(r.success && r.data.booking).toEqual(S.booking);
   });
   it("validates upiId", () => {
     expect(SettingsSchema.safeParse({ ...S, upiId: "bisaat@okaxis" }).success).toBe(true);

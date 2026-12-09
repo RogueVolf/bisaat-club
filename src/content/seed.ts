@@ -1,4 +1,4 @@
-import type { SiteContent } from "./schema";
+import { DEFAULT_BOOKING, type SiteContent } from "./schema";
 
 export const SEED: SiteContent = {
   settings: {
@@ -26,10 +26,7 @@ export const SEED: SiteContent = {
     instagram: "bisaatclub",
     bookingUrl: "/book",
     bookingLabel: "Book a slot",
-    booking: {
-      firstHour: 11, lastHour: 22, windowDays: 14, opensOn: "2026-12-12", holdMinutes: 10,
-      stations: ["ps5-couch", "ps5-sim", "xbox-sim"],
-    },
+    booking: DEFAULT_BOOKING,
     mapsUrl:
       "https://www.google.com/maps/search/?api=1&query=Gold+Mani+Business+Centre+Coles+Road+Frazer+Town+Bangalore",
     paymentMethods: ["Cash", "UPI"],

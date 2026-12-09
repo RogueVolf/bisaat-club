@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatHour, istHourNow, istToday } from "@/booking/rules";
-import { formatPhone } from "@/content/format";
+import { formatPhone, stationName } from "@/content/format";
 import type { PriceItem, StationId } from "@/content/schema";
 import { requireAdmin } from "@/server/admin/session";
 import { formatDate, formatRange } from "@/server/bookings/emails";
@@ -44,7 +44,7 @@ const when = (d: Date) => IST.format(d).replace(/\b(am|pm)\b/, (s) => s.toUpperC
 
 /** "PS5 sim rig" from the price item "PS5 sim rig, up to 2 players". */
 function stationNames(prices: PriceItem[], ids: StationId[]): Record<string, string> {
-  return Object.fromEntries(ids.map((id) => [id, prices.find((p) => p.id === id)?.item.split(",")[0].trim() ?? id]));
+  return Object.fromEntries(ids.map((id) => [id, stationName(prices, id)]));
 }
 
 const STATUS: Record<BookingView["status"], string> = {

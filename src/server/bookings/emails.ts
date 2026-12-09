@@ -1,5 +1,6 @@
 import type { PriceItem, Settings } from "@/content/schema";
 import { formatHour } from "@/booking/rules";
+import { stationName } from "@/content/format";
 import type { BookingFlag, BookingView } from "./repository";
 
 // Templates only: no I/O. Each returns { subject, text, html }; every piece of user text is escaped in the HTML.
@@ -32,7 +33,7 @@ export function formatRange(hours: number[]): string {
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 function stationLabel(b: BookingView, prices: PriceItem[]): string {
-  return prices.find((p) => p.id === b.station)?.item ?? b.station;
+  return stationName(prices, b.station);
 }
 
 function addressLines(s: Settings): string {

@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { SEED } from "../../src/content/seed";
 
-const { bookingUrl, bookingLabel } = SEED.settings;
+// The server reads the local database, which may still hold the phase 2 WhatsApp button; both are valid.
+const BUTTONS = [
+  { href: SEED.settings.bookingUrl, label: SEED.settings.bookingLabel },
+  { href: "https://wa.me/919945205694", label: "Book on WhatsApp" },
+];
 
 test("home renders the canvas, title and booking link", async ({ page }) => {
   await page.goto("/");
@@ -11,8 +15,10 @@ test("home renders the canvas, title and booking link", async ({ page }) => {
   expect(box!.width).toBeGreaterThan(0);
   expect(box!.height).toBeGreaterThan(0);
   await expect(page.locator("#title")).toHaveText("Play. Read. Stay.");
-  await expect(page.locator("#book")).toHaveAttribute("href", bookingUrl);
-  await expect(page.locator("#book")).toHaveText(bookingLabel);
+  const href = await page.locator("#book").getAttribute("href");
+  const button = BUTTONS.find((b) => b.href === href);
+  expect(button, `unexpected Book href ${href}`).toBeTruthy();
+  await expect(page.locator("#book")).toHaveText(button!.label);
 });
 
 test("deep link #lib shows the reading room", async ({ page }) => {

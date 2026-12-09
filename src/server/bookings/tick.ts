@@ -37,6 +37,9 @@ function ownerAddress(): string {
   return "owner@bisaat.invalid";
 }
 
+/** The customer has no usable address: retrying cannot help, so the email is skipped. */
+class NoAddress extends Error {}
+
 async function compose(db: Db, b: BookingView, kind: EmailKind): Promise<MailMessage> {
   const { content } = await getSiteContent();
   const { settings, prices } = content;
@@ -53,7 +56,7 @@ async function compose(db: Db, b: BookingView, kind: EmailKind): Promise<MailMes
     attachments = await screenshotAttachment(b);
   } else {
     const email = b.customer.email;
-    if (!email || !EMAIL.test(email)) throw new Error("no customer email");
+    if (!email || !EMAIL.test(email)) throw new NoAddress();
     to = email;
     if (kind === "reminder") mail = reminderEmail(b, settings, prices);
     else {
@@ -75,12 +78,12 @@ async function sendOne(db: Db, id: string, kind: EmailKind, now: number): Promis
   if (!b || !wanted(b, kind)) return "skipped";
   // Only the sender that wins the claim sends: the confirm route and a tick can run at the same moment.
   if (!(await claimEmail(db, id, kind, now))) return "skipped";
-  let state: "sent" | "failed" = "sent";
+  let state: "sent" | "failed" | "skipped" = "sent";
   try {
     await sendMail(await compose(db, b, kind));
-  } catch {
-    state = "failed";
-    console.error(`bookings: ${kind} email for ${b.ref} failed`);
+  } catch (e) {
+    state = e instanceof NoAddress ? "skipped" : "failed";
+    console.error(`bookings: ${kind} email for ${b.ref} ${state === "skipped" ? "has no usable address" : "failed"}`);
   }
   try {
     await markEmail(db, id, kind, state);

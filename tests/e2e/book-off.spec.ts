@@ -14,6 +14,12 @@ test("without the UPI QR, /book says online booking isn't open and offers WhatsA
     await expect(page.getByText("Online booking isn't open yet")).toBeVisible();
     await expect(page.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+/);
     await expect(page.getByRole("radio")).toHaveCount(0);
+    // The site's own Book buttons keep pointing at WhatsApp while booking is off
+    const wa = /^https:\/\/wa\.me\/\d+/;
+    await page.goto("/");
+    await expect(page.locator("#book")).toHaveAttribute("href", wa);
+    await page.goto("/whats-here");
+    await expect(page.locator("a.cta")).toHaveAttribute("href", wa);
     // Nothing writes either
     const origin = new URL(page.url()).origin;
     expect((await request.post("/api/book/hold", { headers: { origin }, data: {} })).status()).toBe(503);

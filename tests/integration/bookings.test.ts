@@ -325,6 +325,28 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     expect(await dueEmails(db, NOW)).toEqual([{ id: w.id, kind: "confirmation" }]);
   });
 
+  it("adminAddBooking accepts up to 12 hours (online stays at 4) and blocks them all", async () => {
+    const hours = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+    const a = await adminAddBooking(db, { station: "xbox-sim", date: DATE, hours, name: "Blocked: private event" }, NOW);
+    expect(a.ok).toBe(true);
+    expect((await getById(db, a.ok ? a.id : ""))!.hours).toEqual(hours);
+    expect(await hold({ station: "xbox-sim", hours: [22] })).toEqual({ ok: false, reason: "taken", hours: [22] });
+    expect((await locks()).length).toBe(12);
+  });
+
+  it("expireHolds frees permanent locks left on an expired or reversed booking, and keeps a confirmed one's", async () => {
+    const kept = await confirmedId({ hours: [18] });
+    const expired = await heldId({ station: "ps5-couch", hours: [12], ipKey: "ip-b" });
+    const reversed = await confirmedId({ station: "xbox-sim", hours: [14] }, REF2);
+    // Simulate the crash window: locks made permanent, status moved on without the locks being deleted.
+    await db.collection("bookings").updateOne({ _id: expired as never }, { $set: { status: "expired" } });
+    await db.collection("slotLocks").updateMany({ bookingId: expired }, { $unset: { expiresAt: "" } });
+    await db.collection("bookings").updateOne({ _id: reversed as never }, { $set: { status: "reversed" } });
+    expect((await locks()).length).toBe(3);
+    await expireHolds(db, NOW + 60 * MIN);
+    expect((await locks()).map((l) => l.bookingId)).toEqual([kept]);
+  });
+
   it("listDay returns the day's bookings decrypted, by station and start", async () => {
     await confirmedId({ hours: [18] });
     await heldId({ station: "ps5-couch", hours: [12], ipKey: "ip-b" });

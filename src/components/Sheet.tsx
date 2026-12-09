@@ -1,7 +1,9 @@
 import type { Settings, Zone } from "@/content/schema";
 import { moreLabel } from "@/content/format";
+import { bookingCta } from "@/server/bookings/cta";
 
 export function Sheet({ zone, settings }: { zone: Zone; settings: Settings }) {
+  const cta = bookingCta(settings);
   return (
     <div id="sheet">
       <div id="copy" aria-live="polite">
@@ -15,10 +17,10 @@ export function Sheet({ zone, settings }: { zone: Zone; settings: Settings }) {
         <button id="next">Next room</button>
         <a
           id="book"
-          href={settings.bookingUrl}
-          {...(settings.bookingUrl.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}
+          href={cta.href}
+          {...(cta.external ? { target: "_blank", rel: "noopener" } : {})}
         >
-          {settings.bookingLabel}
+          {cta.label}
         </a>
       </div>
       {/* One row on phones: the zone's page link on the left, the map link on the right */}

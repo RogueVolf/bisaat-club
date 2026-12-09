@@ -33,6 +33,12 @@ export const BookingSettingsSchema = z
   .strict()
   .refine((b) => b.firstHour <= b.lastHour, { message: "firstHour must not be after lastHour", path: ["lastHour"] });
 
+/** Booking settings used when a settings document predates phase 3 (and as the bundled seed's values). */
+export const DEFAULT_BOOKING: z.infer<typeof BookingSettingsSchema> = {
+  firstHour: 11, lastHour: 22, windowDays: 14, opensOn: "2026-12-12", holdMinutes: 10,
+  stations: ["ps5-couch", "ps5-sim", "xbox-sim"],
+};
+
 export const SettingsSchema = z
   .object({
     openingAt: z.iso.datetime({ offset: true }),
@@ -60,7 +66,7 @@ export const SettingsSchema = z
     instagram: z.string().regex(/^[A-Za-z0-9._]+$/),
     bookingUrl,
     bookingLabel: z.string().min(1),
-    booking: BookingSettingsSchema,
+    booking: BookingSettingsSchema.default(DEFAULT_BOOKING),
     upiId: upiId.optional(),
     upiName: z.string().min(1).optional(),
     mapsUrl: httpsUrl,

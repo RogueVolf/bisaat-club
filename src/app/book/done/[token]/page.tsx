@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { HoursAndAddress } from "@/components/blocks/HoursAndAddress";
 import { DecorHeading } from "@/components/Decor";
 import { PageShell } from "@/components/PageShell";
+import { stationName } from "@/content/format";
 import { formatDate, formatRange } from "@/server/bookings/emails";
 import { getByToken } from "@/server/bookings/repository";
 import { getSiteContent } from "@/server/content/repository";
@@ -45,7 +46,7 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
       <PageShell settings={settings} cta={false}>
         <h1>Your booking</h1>
         <p>
-          We couldn&apos;t load your booking just now. It is still booked: the details are in your confirmation email. Try this page
+          We couldn&apos;t load your booking just now. If you booked, the details are in your confirmation email. Try this page
           again in a few minutes, or <a href={wa} target="_blank" rel="noopener">WhatsApp us</a>.
         </p>
       </PageShell>
@@ -53,7 +54,7 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
   }
   if (!booking) notFound();
 
-  const station = prices.find((p) => p.id === booking.station)?.item.split(",")[0].trim() ?? booking.station;
+  const station = stationName(prices, booking.station);
   return (
     <PageShell settings={settings} cta={false}>
       <p className="opens">Booking confirmed</p>

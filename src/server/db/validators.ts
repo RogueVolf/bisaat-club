@@ -123,7 +123,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
     },
     [
       "openingAt", "timezone", "hours", "hoursText", "openLabel", "address", "shortAddress",
-      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "booking", "mapsUrl", "paymentMethods", "houseRules",
+      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "mapsUrl", "paymentMethods", "houseRules",
     ],
   ),
   zones: strict(
@@ -206,7 +206,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       token: nonEmpty,
       station: { enum: [...STATION_IDS] },
       date: pat(PATTERNS.isoDate),
-      hours: { bsonType: "array", minItems: 1, maxItems: 4, items: { ...int, minimum: 0, maximum: 23 } },
+      hours: { bsonType: "array", minItems: 1, maxItems: 12, items: { ...int, minimum: 0, maximum: 23 } },
       startsAt: { bsonType: "date" },
       amount: { ...int, minimum: 0 },
       status: { enum: ["held", "confirmed", "reversed", "expired"] },

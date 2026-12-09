@@ -29,3 +29,8 @@ export function formatPhone(e164: string): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
+
+/** The station's short name for customers and the owner: the price item's text before its first comma. */
+export function stationName(prices: { id: string; item: string }[], id: string): string {
+  return prices.find((p) => p.id === id)?.item.split(",")[0].trim() ?? id;
+}

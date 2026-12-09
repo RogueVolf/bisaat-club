@@ -11,6 +11,9 @@ import { SEED } from "@/content/seed";
 // The background prefetcher needs a mounted app router, which a static render does not have.
 vi.mock("@/components/PrefetchPages", () => ({ PrefetchPages: () => null }));
 
+const bookingIsOpen = vi.hoisted(() => ({ value: true }));
+vi.mock("@/server/bookings/open", () => ({ bookingOpen: () => bookingIsOpen.value }));
+
 const { settings } = SEED;
 const zone = (id: string) => SEED.zones.find((z) => z.id === id)!;
 const more = (h: string) => h.match(/<a[^>]*id="more"[^>]*>[^]*?<\/a>/)![0];
@@ -86,6 +89,23 @@ describe("page shell", () => {
   it("keeps a non-https booking link (tel:, mailto:) in the same tab", () => {
     expect(cta("tel:+919945205694")).not.toContain("target=");
     expect(cta("tel:+919945205694")).not.toContain("rel=");
+  });
+});
+
+describe("booking button while online booking is off", () => {
+  it("points the sheet and inner pages at WhatsApp, in a new tab", () => {
+    bookingIsOpen.value = false;
+    try {
+      const sheet = renderToStaticMarkup(<Sheet zone={zone("door")} settings={settings} />).match(/<a[^>]*id="book"[^>]*>[^]*?<\/a>/)![0];
+      expect(sheet).toContain('href="https://wa.me/919945205694"');
+      expect(sheet).toContain('target="_blank"');
+      expect(sheet).toContain("Book on WhatsApp");
+      const page = renderToStaticMarkup(<PageShell settings={settings}>x</PageShell>).match(/<a class="cta"[^>]*>[^]*?<\/a>/)![0];
+      expect(page).toContain('href="https://wa.me/919945205694"');
+      expect(page).toContain("Book on WhatsApp");
+    } finally {
+      bookingIsOpen.value = true;
+    }
   });
 });
 
