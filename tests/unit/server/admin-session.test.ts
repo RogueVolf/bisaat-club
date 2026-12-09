@@ -43,10 +43,12 @@ describe("checkPasskey", () => {
 });
 
 describe("adminConfigured", () => {
-  it("needs a passkey of at least 16 characters and a secret of at least 16", () => {
+  it("needs a passkey of at least 8 characters and a secret of at least 16", () => {
     expect(adminConfigured()).toBe(true);
-    vi.stubEnv("ADMIN_PASSKEY", "short-passkey");
+    vi.stubEnv("ADMIN_PASSKEY", "Ab3$xyz");
     expect(adminConfigured()).toBe(false);
+    vi.stubEnv("ADMIN_PASSKEY", "Ab3$xyz9");
+    expect(adminConfigured()).toBe(true);
     vi.stubEnv("ADMIN_PASSKEY", PASSKEY);
     vi.stubEnv("ADMIN_SESSION_SECRET", "");
     expect(adminConfigured()).toBe(false);

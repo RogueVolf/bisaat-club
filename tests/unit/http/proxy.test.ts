@@ -132,8 +132,8 @@ describe("proxy /admin", () => {
     expect(make()(req("/admin")).status).toBe(403);
   });
 
-  it("403 when either is too short to be safe (under 16 characters)", () => {
-    vi.stubEnv("ADMIN_PASSKEY", "short-passkey");
+  it("403 when either is too short to be safe (passkey under 8, secret under 16 characters)", () => {
+    vi.stubEnv("ADMIN_PASSKEY", "Ab3$xyz");
     vi.stubEnv("ADMIN_SESSION_SECRET", "a-session-secret-value");
     expect(make()(req("/admin")).status).toBe(403);
     vi.stubEnv("ADMIN_PASSKEY", "a-long-enough-passkey");

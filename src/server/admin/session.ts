@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { ConfigError } from "@/server/errors";
 
 /**
- * The owner's sign-in. One passkey (ADMIN_PASSKEY, at least 16 characters) compared in constant time, and a
+ * The owner's sign-in. One passkey (ADMIN_PASSKEY, at least 8 characters; sign-in is rate-limited to 5 tries a
+ * minute) compared in constant time, and a
  * 12-hour session cookie `bc_admin` = `v1.<expiresMs>.<hmac>`, HMAC-SHA256 with ADMIN_SESSION_SECRET over
  * `v1.<expiresMs>`. Changing the secret signs everyone out. Nothing about the session is stored server-side.
  * SameSite=Lax, so the "Open admin" link in the owner's email arrives signed in; every admin write is a POST that
@@ -13,14 +14,15 @@ import { ConfigError } from "@/server/errors";
 
 export const SESSION_COOKIE = "bc_admin";
 export const SESSION_MS = 12 * 60 * 60 * 1000;
-const MIN_LENGTH = 16;
+export const MIN_PASSKEY_LENGTH = 8;
+export const MIN_SECRET_LENGTH = 16;
 
 const passkey = () => process.env.ADMIN_PASSKEY?.trim() ?? "";
 const secret = () => process.env.ADMIN_SESSION_SECRET?.trim() ?? "";
 
 /** Both secrets set and long enough. The proxy applies the same test before /admin is served at all. */
 export function adminConfigured(): boolean {
-  return passkey().length >= MIN_LENGTH && secret().length >= MIN_LENGTH;
+  return passkey().length >= MIN_PASSKEY_LENGTH && secret().length >= MIN_SECRET_LENGTH;
 }
 
 const digest = (s: string) => createHash("sha256").update(s, "utf8").digest();

@@ -102,7 +102,7 @@ Atlas encrypts disks and backups by default. On top of that, personal data (book
 
 - `GET /api/content` is the public content route. Any query parameter returns 400 (`invalid_query`), including operator-style keys (`$where`) and dotted keys. The response is zod-validated; success sends `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, errors `no-store`.
 - `src/proxy.ts` (Next.js middleware) normalises the path (repeated URL decoding, slash collapsing, `;` matrix parameters, trailing dots and spaces, `..`, case) and then:
-  - `/admin` and `/admin/*` return 403 unless both `ADMIN_PASSKEY` and `ADMIN_SESSION_SECRET` are set and at least 16 characters.
+  - `/admin` and `/admin/*` return 403 unless `ADMIN_PASSKEY` is set and at least 8 characters and `ADMIN_SESSION_SECRET` at least 16.
   - A non-GET/HEAD request to `/api/*` returns 405 with `Allow: GET, HEAD`, except POST to this allowlist (matched on the normalised path): `/api/book/hold`, `/api/book/<id>/screenshot`, `/api/book/<id>/confirm`, `/api/admin/login`, `/api/admin/logout`, `/api/admin/bookings`, `/api/admin/bookings/<id>/reverse` and `/api/jobs/tick` (`<id>` is a 24-character hex id). Every other path and method stays 405.
   - Undecodable paths return 400.
 - `/robots.txt`, `/sitemap.xml`, the per-page pages (`/<slug>`) and their `opengraph-image` routes are public GET routes. They are outside the API method and rate-limit rules and the `/admin` deny, return only public content, and the sitemap and robots output never include `/admin` or `/api`.
@@ -118,7 +118,7 @@ Atlas encrypts disks and backups by default. On top of that, personal data (book
 
 ### Admin session
 
-- `ADMIN_PASSKEY` (at least 16 characters) is compared in constant time (both sides hashed to 32 bytes first). A correct passkey sets cookie `bc_admin` = `v1.<expiresMs>.<HMAC-SHA256>`, signed with `ADMIN_SESSION_SECRET` (at least 16 characters), valid 12 hours, `HttpOnly`, `Path=/`, `Secure` on HTTPS and on Vercel. Nothing is stored server side.
+- `ADMIN_PASSKEY` (at least 8 characters; sign-in and reverse share a limit of 5 tries a minute per IP) is compared in constant time (both sides hashed to 32 bytes first). A correct passkey sets cookie `bc_admin` = `v1.<expiresMs>.<HMAC-SHA256>`, signed with `ADMIN_SESSION_SECRET` (at least 16 characters), valid 12 hours, `HttpOnly`, `Path=/`, `Secure` on HTTPS and on Vercel. Nothing is stored server side.
 - `SameSite=Lax`, not Strict, so the "Open admin" link in the owner's email arrives signed in. It adds no cross-site write path: every admin write is a POST that also requires the exact `Origin`, and a Lax cookie is not sent on cross-site POSTs. Admin replies are `private, no-store`.
 - Logging out only clears the cookie in that browser (a copied cookie stays valid until it expires). To sign out everywhere, rotate `ADMIN_SESSION_SECRET`.
 - Passkey guesses are limited to 5 failures a minute per IP, shared between sign-in and the passkey re-entry that reversing a booking requires (the attempt is counted before the check and given back when correct; over the limit the passkey is not checked). If the database is unreachable nobody can sign in.
