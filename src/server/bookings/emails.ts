@@ -101,7 +101,7 @@ export function reminderEmail(b: BookingView, settings: Settings, prices: PriceI
     [],
     [{ text: "Map", url: settings.mapsUrl }],
   );
-  return { subject: `Starts in 15 minutes: ${label} at ${start}`, text, html };
+  return { subject: `Coming up at ${start}: ${label}`, text, html };
 }
 
 const FLAG_TEXT: Record<BookingFlag, string> = {

@@ -16,6 +16,8 @@ type Props = {
   /** The club's WhatsApp number, E.164. */
   whatsapp: string;
   holdMinutes: number;
+  /** Whether confirmation emails go out (Gmail is set up). */
+  emailOn: boolean;
 };
 
 type Step = "choose" | "details" | "pay" | "upload" | "confirm";
@@ -101,7 +103,10 @@ const DOWN: Notice = {
 };
 const BUSY: Notice = { text: "That's a lot of tries in a minute. Wait a moment, then try again." };
 
-export function BookingFlow({ stations, dates, initial, whatsapp, holdMinutes }: Props) {
+export function BookingFlow({ stations, dates, initial, whatsapp, holdMinutes, emailOn }: Props) {
+  const already = emailOn
+    ? "This booking is already confirmed. The confirmation is in your email."
+    : "This booking is already confirmed. WhatsApp us if you need the details again.";
   const router = useRouter();
   const [step, setStep] = useState<Step>("choose");
   const [station, setStation] = useState<StationId>(stations[0].id);
@@ -300,7 +305,7 @@ export function BookingFlow({ stations, dates, initial, whatsapp, holdMinutes }:
       } else if (r.status === 409 && r.data.reason === "taken-late") {
         setNotice({ text: "Your hold ran out and someone else has booked these hours. WhatsApp us and we'll refund your payment.", whatsapp: true });
       } else if (r.status === 409) {
-        setNotice({ text: "This booking is already confirmed. The confirmation is in your email." });
+        setNotice({ text: already, whatsapp: !emailOn });
       } else if (r.status === 404) {
         setNotice({ text: "We couldn't find this booking any more. Start again, or WhatsApp us.", whatsapp: true, restart: true });
       } else if (r.status === 429) {
@@ -340,7 +345,7 @@ export function BookingFlow({ stations, dates, initial, whatsapp, holdMinutes }:
         setStep("upload");
         setNotice({ text: "Upload the payment screenshot first, then confirm." });
       } else if (reason === "already") {
-        setNotice({ text: "This booking is already confirmed. The confirmation is in your email." });
+        setNotice({ text: already, whatsapp: !emailOn });
       } else if (r.status === 400) {
         setRefError("A UPI transaction ID is 12 digits. Find it on the payment screenshot or in your UPI app's history.");
       } else if (r.status === 404) {

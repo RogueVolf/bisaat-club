@@ -3,6 +3,7 @@ import { DecorHeading } from "@/components/Decor";
 import { PageShell } from "@/components/PageShell";
 import { bookableDates, startHours } from "@/booking/rules";
 import type { PriceItem, Settings } from "@/content/schema";
+import { mailConfigured } from "@/server/bookings/mailer";
 import { bookingOpen } from "@/server/bookings/open";
 import { availability } from "@/server/bookings/repository";
 import { getSiteContent } from "@/server/content/repository";
@@ -82,6 +83,7 @@ export default async function BookPage() {
             initial={state.initial}
             whatsapp={settings.whatsapp}
             holdMinutes={settings.booking.holdMinutes}
+            emailOn={mailConfigured()}
           />
         </>
       ) : state.kind === "off" ? (

@@ -5,7 +5,7 @@ import { getBookingsDb } from "@/server/db/client";
 import { ConfigError } from "@/server/errors";
 import { siteUrl } from "@/server/site-url";
 import { confirmationEmail, latePaymentOwnerEmail, ownerEmail, reminderEmail, type EmailContent } from "./emails";
-import { sendMail, type MailMessage } from "./mailer";
+import { mailConfigured, sendMail, type MailMessage } from "./mailer";
 import {
   claimEmail, dueEmails, expireHolds, getById, getToken, markEmail, markScreenshotDeleted, purgeOld,
   type BookingView, type EmailKind,
@@ -80,7 +80,9 @@ async function sendOne(db: Db, id: string, kind: EmailKind, now: number): Promis
   if (!(await claimEmail(db, id, kind, now))) return "skipped";
   let state: "sent" | "failed" | "skipped" = "sent";
   try {
-    await sendMail(await compose(db, b, kind));
+    // Email is optional: with no Gmail set up the email is recorded as skipped, not retried.
+    if (mailConfigured()) await sendMail(await compose(db, b, kind));
+    else state = "skipped";
   } catch (e) {
     state = e instanceof NoAddress ? "skipped" : "failed";
     console.error(`bookings: ${kind} email for ${b.ref} ${state === "skipped" ? "has no usable address" : "failed"}`);

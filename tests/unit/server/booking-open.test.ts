@@ -11,6 +11,7 @@ describe("bookingOpen", () => {
     vi.spyOn(process, "cwd").mockReturnValue(dir);
     vi.stubEnv("MONGODB_URI_BOOKINGS", "mongodb://127.0.0.1:1/x");
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "");
     vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("DATA_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     vi.stubEnv("GMAIL_USER", "");
@@ -47,21 +48,23 @@ describe("bookingOpen", () => {
   it("is off in production without screenshot storage", () => {
     addQr();
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("GMAIL_USER", "club@example.com");
-    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    vi.stubEnv("BLOB_STORE_ID", "");
     expect(bookingOpen()).toBe(false);
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
     expect(bookingOpen()).toBe(true);
   });
 
-  it("is off in production without Gmail, rather than failing to email later", () => {
+  it("accepts a Blob store connected by OIDC (BLOB_STORE_ID, no token)", () => {
+    addQr();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BLOB_STORE_ID", "store_test123");
+    expect(bookingOpen()).toBe(true);
+  });
+
+  it("opens in production without Gmail: email is optional", () => {
     addQr();
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
-    expect(bookingOpen()).toBe(false);
-    vi.stubEnv("GMAIL_USER", "club@example.com");
-    expect(bookingOpen()).toBe(false);
-    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
     expect(bookingOpen()).toBe(true);
   });
 

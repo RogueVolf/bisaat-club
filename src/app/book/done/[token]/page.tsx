@@ -6,6 +6,7 @@ import { DecorHeading } from "@/components/Decor";
 import { PageShell } from "@/components/PageShell";
 import { stationName } from "@/content/format";
 import { formatDate, formatRange } from "@/server/bookings/emails";
+import { mailConfigured } from "@/server/bookings/mailer";
 import { getByToken } from "@/server/bookings/repository";
 import { getSiteContent } from "@/server/content/repository";
 import { getBookingsDb } from "@/server/db/client";
@@ -46,7 +47,8 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
       <PageShell settings={settings} cta={false}>
         <h1>Your booking</h1>
         <p>
-          We couldn&apos;t load your booking just now. If you booked, the details are in your confirmation email. Try this page
+          We couldn&apos;t load your booking just now.
+          {mailConfigured() ? " If you booked, the details are in your confirmation email." : ""} Try this page
           again in a few minutes, or <a href={wa} target="_blank" rel="noopener">WhatsApp us</a>.
         </p>
       </PageShell>
@@ -61,7 +63,13 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
       <DecorHeading lead="knight" trail={["die", "book"]}>
         <h1>You&apos;re booked{booking.firstName ? `, ${booking.firstName}` : ""}.</h1>
       </DecorHeading>
-      <p>Thanks for booking with Bisaat Club. We&apos;ve emailed you these details. See you soon.</p>
+      <p>
+        Thanks for booking with Bisaat Club.{" "}
+        {mailConfigured()
+          ? "We've emailed you these details."
+          : "Keep this page: bookmark it or take a screenshot."}{" "}
+        See you soon.
+      </p>
       <section className="facts bk-done" aria-label="Your booking">
         <dl>
           <dt>Station</dt>

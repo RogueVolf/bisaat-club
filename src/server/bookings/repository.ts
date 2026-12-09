@@ -89,6 +89,9 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 const HOLD_MINUTES = 10;
 const REMINDER_LEAD = 15 * MIN;
+// The scheduled job runs every 15 minutes with up to 15 minutes of jitter (Vercel Hobby), so two runs can be up
+// to 30 minutes apart. A 45-minute window always holds a run: the reminder lands 15 to 45 minutes before.
+const REMINDER_WINDOW = 45 * MIN;
 const MAX_LIVE_HOLDS_PER_IP = 5;
 const MAX_EMAIL_ATTEMPTS = 3;
 /** A `sending` claim older than this was abandoned (crash or hung send) and may be taken again. */
@@ -537,7 +540,7 @@ export async function dueEmails(db: Db, now: number): Promise<{ id: string; kind
   });
   const reminder = await ids({
     status: "confirmed",
-    startsAt: { $gt: new Date(now), $lte: new Date(now + REMINDER_LEAD) },
+    startsAt: { $gt: new Date(now), $lte: new Date(now + REMINDER_WINDOW) },
     ...retryable("reminder", now),
   });
   return [

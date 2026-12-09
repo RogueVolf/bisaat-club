@@ -363,7 +363,8 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     const id = await confirmedId({ hours: [18] });
     for (const k of ["confirmation", "owner"] as const) await markEmail(db, id, k, "sent");
     const start = startOf(DATE, 18);
-    expect(await dueEmails(db, start - 16 * MIN)).toEqual([]);
+    expect(await dueEmails(db, start - 46 * MIN)).toEqual([]);
+    expect(await dueEmails(db, start - 44 * MIN)).toEqual([{ id, kind: "reminder" }]);
     expect(await dueEmails(db, start - 14 * MIN)).toEqual([{ id, kind: "reminder" }]);
     expect(await dueEmails(db, start + MIN)).toEqual([]);
     await markEmail(db, id, "reminder", "sent");

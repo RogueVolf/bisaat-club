@@ -48,7 +48,7 @@ describe("customer emails", () => {
 
   it("reminder subject and body", () => {
     const e = reminderEmail(booking(), settings, prices);
-    expect(e.subject).toBe(`Starts in 15 minutes: ${LABEL} at 4 PM`);
+    expect(e.subject).toBe(`Coming up at 4 PM: ${LABEL}`);
     expect(e.text).toContain("starts at 4 PM");
     expect(e.text).toContain(settings.mapsUrl);
   });

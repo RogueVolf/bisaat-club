@@ -92,6 +92,21 @@ describe.skipIf(!uri)("tick (integration)", () => {
     expect(await files()).toHaveLength(2);
   });
 
+  it("with no Gmail on a real deployment, every email is skipped, not retried", async () => {
+    const env = { NODE_ENV: process.env.NODE_ENV, VERCEL_ENV: process.env.VERCEL_ENV };
+    Object.assign(process.env, { NODE_ENV: "production", VERCEL_ENV: "production" });
+    try {
+      const id = await confirmed();
+      expect(await runTick(NOW + 2 * MIN)).toMatchObject({ sent: 0, failed: 0 });
+      const { emails } = (await getById(db, id))!;
+      expect([emails.confirmation.state, emails.owner.state]).toEqual(["skipped", "skipped"]);
+      expect(await runTick(NOW + 3 * MIN)).toMatchObject({ sent: 0, failed: 0 });
+      expect(await files()).toHaveLength(0);
+    } finally {
+      for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+
   it("a customer address that fails validation is skipped, not retried", async () => {
     const a = await adminAddBooking(db, { station: "ps5-sim", date: DATE, hours: [18], name: "Sana", email: "not-an-address" }, NOW);
     const id = a.ok ? a.id : "";
@@ -134,13 +149,13 @@ describe.skipIf(!uri)("tick (integration)", () => {
     expect((await getById(db, id))!.emails.confirmation).toEqual({ state: "sent", attempts: 2 });
   });
 
-  it("sends the reminder once, 14 minutes before the start", async () => {
+  it("sends the reminder once, within 45 minutes of the start", async () => {
     await confirmed();
     await runTick(NOW + 2 * MIN);
-    expect(await runTick(START - 16 * MIN)).toMatchObject({ sent: 0 });
-    expect(await runTick(START - 14 * MIN)).toMatchObject({ sent: 1 });
-    expect((await messages()).filter((m) => m.subject.startsWith("Starts in 15 minutes"))).toHaveLength(1);
-    expect(await runTick(START - 10 * MIN)).toMatchObject({ sent: 0 });
+    expect(await runTick(START - 46 * MIN)).toMatchObject({ sent: 0 });
+    expect(await runTick(START - 44 * MIN)).toMatchObject({ sent: 1 });
+    expect((await messages()).filter((m) => m.subject.startsWith("Coming up at"))).toHaveLength(1);
+    expect(await runTick(START - 14 * MIN)).toMatchObject({ sent: 0 });
   });
 
   it("retries a failed send at most 3 times", async () => {

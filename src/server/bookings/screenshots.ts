@@ -8,8 +8,9 @@ import { localStandInsAllowed } from "./standins";
 
 /**
  * Payment screenshots: checked and re-encoded with sharp, then kept in private Vercel Blob (never a public URL;
- * the admin route streams them). Without BLOB_READ_WRITE_TOKEN outside production they go to .data/screenshots/
- * instead (git-ignored). In production without the token, screenshotsConfigured() is false and nothing stores.
+ * the admin route streams them). A store connected to the Vercel project sets BLOB_STORE_ID and the SDK signs in
+ * with the deployment's OIDC token; an older store sets BLOB_READ_WRITE_TOKEN; either works. Without both, outside
+ * production they go to .data/screenshots/ instead (git-ignored); in production screenshotsConfigured() is false.
  */
 
 export class InvalidImageError extends Error {
@@ -49,11 +50,11 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const BLOB_PATH = /^screenshots\/([A-Za-z0-9_-]{1,64})\.webp$/;
 const LOCAL_PATH = /^\.data\/screenshots\/([A-Za-z0-9_-]{1,64})\.webp$/;
 
-const blobConfigured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+const blobConfigured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim() || process.env.BLOB_STORE_ID?.trim());
 const localAllowed = localStandInsAllowed;
 const localFile = (id: string) => path.join(process.cwd(), LOCAL_DIR, `${id}.webp`);
 
-/** Whether screenshots can be stored: a Blob token, or the local stand-in outside production. */
+/** Whether screenshots can be stored: a connected Blob store, or the local stand-in outside production. */
 export function screenshotsConfigured(): boolean {
   return blobConfigured() || localAllowed();
 }
@@ -70,7 +71,7 @@ export async function putScreenshot(bookingId: string, webp: Buffer): Promise<st
     });
     return result.pathname;
   }
-  if (!localAllowed()) throw new ConfigError("BLOB_READ_WRITE_TOKEN is not set");
+  if (!localAllowed()) throw new ConfigError("No Blob store is connected (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN)");
   await mkdir(path.join(process.cwd(), LOCAL_DIR), { recursive: true });
   await writeFile(localFile(bookingId), webp);
   return `${LOCAL_DIR}/${bookingId}.webp`;
@@ -104,6 +105,6 @@ export async function deleteScreenshot(storedPath: string): Promise<void> {
     return;
   }
   if (!BLOB_PATH.test(storedPath)) throw new Error("Not a screenshot path");
-  if (!blobConfigured()) throw new ConfigError("BLOB_READ_WRITE_TOKEN is not set");
+  if (!blobConfigured()) throw new ConfigError("No Blob store is connected (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN)");
   await del(storedPath);
 }
