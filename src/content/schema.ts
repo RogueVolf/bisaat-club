@@ -16,6 +16,11 @@ const bookingUrl = z.union([
 
 const upiId = z.string().regex(/^[A-Za-z0-9.\-_]{2,256}@[A-Za-z]{2,64}$/);
 
+/** The bookable stations; each id is also a `prices` id. */
+export const STATION_IDS = ["ps5-couch", "ps5-sim", "xbox-sim"] as const;
+export const StationIdSchema = z.enum(STATION_IDS);
+export type StationId = z.infer<typeof StationIdSchema>;
+
 export const BookingSettingsSchema = z
   .object({
     firstHour: z.number().int().min(0).max(23),
@@ -23,9 +28,10 @@ export const BookingSettingsSchema = z
     windowDays: z.number().int().min(1).max(60),
     opensOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     holdMinutes: z.number().int().min(1).max(60),
-    stations: z.array(z.string().min(1)).min(1),
+    stations: z.array(StationIdSchema).min(1),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.firstHour <= b.lastHour, { message: "firstHour must not be after lastHour", path: ["lastHour"] });
 
 export const SettingsSchema = z
   .object({

@@ -1,6 +1,7 @@
 // No `server-only` import: scripts/seed.ts uses this module.
 
 import { PAGE_SLUGS } from "../../content/pages";
+import { STATION_IDS } from "../../content/schema";
 
 export const COLLECTIONS = {
   settings: "settings", zones: "zones", prices: "prices", pages: "pages", events: "events",
@@ -27,6 +28,10 @@ export const PATTERNS = {
   upiId: "^[A-Za-z0-9.\\-_]{2,256}@[A-Za-z]{2,64}\\z",
   isoDate: "^\\d{4}-\\d{2}-\\d{2}\\z",
   eventId: "^[a-z0-9][a-z0-9-]*\\z",
+  bookingRef: "^BC-[2-9A-HJ-NP-Z]{4}\\z",
+  encrypted: "^enc\\.v1\\.",
+  personal: "^(?:enc\\.v1\\.|removed\\z)",
+  hmac: "^[0-9a-f]{64}\\z",
 } as const;
 
 const pat = (pattern: string) => ({ bsonType: "string", pattern });
@@ -42,6 +47,13 @@ function strict(properties: Record<string, object>, required: string[], idType: 
     },
   };
 }
+
+const emailStatus = {
+  bsonType: "object",
+  required: ["state", "attempts"],
+  additionalProperties: false,
+  properties: { state: { enum: ["pending", "sent", "failed", "skipped"] }, attempts: { ...int, minimum: 0 } },
+};
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -86,7 +98,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
           windowDays: { ...int, minimum: 1, maximum: 60 },
           opensOn: pat(PATTERNS.isoDate),
           holdMinutes: { ...int, minimum: 1, maximum: 60 },
-          stations: { bsonType: "array", minItems: 1, items: nonEmpty },
+          stations: { bsonType: "array", minItems: 1, items: { enum: [...STATION_IDS] } },
         },
       },
       upiId: pat(PATTERNS.upiId),
@@ -181,30 +193,47 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
     },
     ["id", "title", "startsAt", "endsAt", "description", "price", "published"],
   ),
+  // Personal fields only accept field-encryption ciphertext, or "removed" once purged, so plaintext can never be
+  // written by mistake. Hashes are hex HMAC-SHA256. upiRefHash is omitted until set (never null): its unique
+  // index is partial on $exists.
   bookings: strict(
     {
-      ref: nonEmpty,
+      ref: pat(PATTERNS.bookingRef),
       token: nonEmpty,
-      station: nonEmpty,
+      station: { enum: [...STATION_IDS] },
       date: pat(PATTERNS.isoDate),
       hours: { bsonType: "array", minItems: 1, maxItems: 4, items: { ...int, minimum: 0, maximum: 23 } },
+      startsAt: { bsonType: "date" },
       amount: { ...int, minimum: 0 },
       status: { enum: ["held", "confirmed", "reversed", "expired"] },
       source: { enum: ["online", "admin"] },
-      // Personal fields are field-encrypted strings (or an object holding ciphertext), so only loosely typed.
-      name: {}, phone: {}, email: {}, upiRef: {},
-      upiRefHash: str,
+      name: pat(PATTERNS.personal),
+      phone: pat(PATTERNS.personal),
+      email: pat(PATTERNS.personal),
+      upiRef: pat(PATTERNS.encrypted),
+      upiRefHash: pat(PATTERNS.hmac),
+      ocrRefHash: pat(PATTERNS.hmac),
+      ipKey: pat(PATTERNS.hmac),
       upiRefSource: { enum: ["ocr", "typed"] },
       screenshotPath: { bsonType: ["string", "null"] },
-      flags: { bsonType: "array", items: str },
-      emails: { bsonType: "object" },
+      flags: { bsonType: "array", items: { enum: ["typed-ref", "amount-not-seen", "late-payment", "no-screenshot"] } },
+      note: str,
+      emails: {
+        bsonType: "object",
+        required: ["confirmation", "owner", "reminder"],
+        additionalProperties: false,
+        properties: { confirmation: emailStatus, owner: emailStatus, reminder: emailStatus },
+      },
       createdAt: { bsonType: "date" },
       holdExpiresAt: { bsonType: ["date", "null"] },
       confirmedAt: { bsonType: ["date", "null"] },
       reversedAt: { bsonType: ["date", "null"] },
-      reversedReason: { bsonType: ["string", "null"] },
+      reverseReason: str,
     },
-    ["ref", "token", "station", "date", "hours", "amount", "status", "source", "createdAt"],
+    [
+      "ref", "token", "station", "date", "hours", "startsAt", "amount", "status", "source", "name", "flags", "emails",
+      "createdAt", "holdExpiresAt", "confirmedAt", "reversedAt",
+    ],
     { bsonType: ["string", "objectId"] },
   ),
   slotLocks: strict(

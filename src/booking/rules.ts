@@ -1,7 +1,7 @@
 // Pure booking rules: no server imports, safe for client and server.
-import type { PriceItem, Settings } from "@/content/schema";
+import type { PriceItem, Settings, StationId } from "@/content/schema";
 
-export type StationId = "ps5-couch" | "ps5-sim" | "xbox-sim";
+export type { StationId };
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,7 +53,7 @@ export type SelectionResult =
 
 export function validateSelection(settings: Settings, sel: Selection, now: number): SelectionResult {
   const { stations, firstHour, lastHour } = settings.booking;
-  if (!stations.includes(sel.station)) return { ok: false, reason: "station" };
+  if (!stations.some((s) => s === sel.station)) return { ok: false, reason: "station" };
   if (!bookableDates(settings, now).includes(sel.date)) return { ok: false, reason: "date" };
   if (!Number.isInteger(sel.start) || !Number.isInteger(sel.hours) || sel.hours < 1 || sel.hours > MAX_HOURS) {
     return { ok: false, reason: "hours" };

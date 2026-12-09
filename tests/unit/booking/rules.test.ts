@@ -80,4 +80,19 @@ describe("booking settings schema", () => {
     expect(SettingsSchema.safeParse({ ...S, upiId: "bisaat@okaxis" }).success).toBe(true);
     expect(SettingsSchema.safeParse({ ...S, upiId: "bad" }).success).toBe(false);
   });
+  it("requires firstHour <= lastHour", () => {
+    const at = (firstHour: number, lastHour: number) =>
+      SettingsSchema.safeParse({ ...S, booking: { ...S.booking, firstHour, lastHour } }).success;
+    expect(at(11, 22)).toBe(true);
+    expect(at(15, 15)).toBe(true);
+    expect(at(22, 11)).toBe(false);
+  });
+  it("accepts only the three known stations", () => {
+    const with_ = (stations: string[]) =>
+      SettingsSchema.safeParse({ ...S, booking: { ...S.booking, stations } }).success;
+    expect(with_(["ps5-couch", "ps5-sim", "xbox-sim"])).toBe(true);
+    expect(with_(["ps5-sim"])).toBe(true);
+    expect(with_(["ps5-sim", "pool-table"])).toBe(false);
+    expect(with_([])).toBe(false);
+  });
 });

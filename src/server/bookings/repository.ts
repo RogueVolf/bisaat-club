@@ -1,0 +1,525 @@
+import "server-only";
+import { ObjectId, type Db, type Filter } from "mongodb";
+import { STATION_IDS, type StationId } from "@/content/schema";
+import { lockId } from "@/booking/rules";
+import { decryptField, encryptField, isEncrypted } from "@/server/crypto/field-encryption";
+import { COLLECTIONS } from "@/server/db/validators";
+import { newRef, newToken, upiRefHash } from "./crypto";
+
+/**
+ * Bookings and slot locks. Every function takes its Db, so the routes pass getBookingsDb() and the tests pass
+ * a throwaway database.
+ *
+ * Double booking is prevented by `slotLocks`: one document per station-hour with `_id` `<station>:<date>:<hour>`.
+ * A hold's locks carry `expiresAt` and are live while `expiresAt > now`; a confirmed booking's locks have no
+ * `expiresAt` and can never be taken over. Locks are taken in hour order and a failure releases what was
+ * taken, so of any set of competing requests the one that wins the contested hour always completes.
+ *
+ * Name, phone, email and the UPI transaction ID are field-encrypted with the context `bookings.<field>:<id>`.
+ * The validator only accepts ciphertext (or "removed" after purging) in those fields.
+ */
+
+export type Customer = { name: string; phone: string; email: string };
+export type BookingStatus = "held" | "confirmed" | "reversed" | "expired";
+export type BookingFlag = "typed-ref" | "amount-not-seen" | "late-payment" | "no-screenshot";
+export type EmailKind = "confirmation" | "owner" | "reminder";
+export type EmailState = "pending" | "sent" | "failed" | "skipped";
+type EmailStatus = { state: EmailState; attempts: number };
+
+export type BookingView = {
+  id: string;
+  ref: string;
+  station: StationId;
+  date: string;
+  hours: number[];
+  amount: number;
+  status: BookingStatus;
+  source: "online" | "admin";
+  customer: { name: string; phone: string | null; email: string | null };
+  upiRef: string | null;
+  upiRefSource: "ocr" | "typed" | null;
+  screenshotPath: string | null;
+  flags: BookingFlag[];
+  note: string | null;
+  emails: Record<EmailKind, EmailStatus>;
+  createdAt: Date;
+  holdExpiresAt: Date | null;
+  confirmedAt: Date | null;
+  reversedAt: Date | null;
+  reverseReason: string | null;
+};
+
+type BookingDoc = {
+  _id: string;
+  ref: string;
+  token: string;
+  station: StationId;
+  date: string;
+  hours: number[];
+  /** Start of the first hour, for reminder and retention queries. */
+  startsAt: Date;
+  amount: number;
+  status: BookingStatus;
+  source: "online" | "admin";
+  name: string;
+  phone?: string;
+  email?: string;
+  note?: string;
+  /** HMAC of the client IP, for the live-hold limit. Online bookings only. */
+  ipKey?: string;
+  upiRef?: string;
+  upiRefHash?: string;
+  upiRefSource?: "ocr" | "typed";
+  /** HMAC of the ID read by OCR, so a client cannot claim "ocr" for an ID it typed. */
+  ocrRefHash?: string;
+  /** Absent until a screenshot arrives; null when a valid image arrived but storing it failed. */
+  screenshotPath?: string | null;
+  flags: BookingFlag[];
+  emails: Record<EmailKind, EmailStatus>;
+  createdAt: Date;
+  holdExpiresAt: Date | null;
+  confirmedAt: Date | null;
+  reversedAt: Date | null;
+  reverseReason?: string;
+};
+
+type LockDoc = { _id: string; bookingId: string; expiresAt?: Date };
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const HOLD_MINUTES = 10;
+const REMINDER_LEAD = 15 * MIN;
+const MAX_LIVE_HOLDS_PER_IP = 5;
+const MAX_EMAIL_ATTEMPTS = 3;
+const RETENTION = 180 * DAY;
+const REMOVED = "removed";
+type PersonalField = "name" | "phone" | "email" | "upiRef";
+
+const bookingsCol = (db: Db) => db.collection<BookingDoc>(COLLECTIONS.bookings);
+const locksCol = (db: Db) => db.collection<LockDoc>(COLLECTIONS.slotLocks);
+
+const isDuplicate = (e: unknown) => (e as { code?: number })?.code === 11000;
+const duplicateOf = (e: unknown, field: string) =>
+  isDuplicate(e) && Object.keys((e as { keyPattern?: object }).keyPattern ?? {}).includes(field);
+
+const enc = (id: string, field: PersonalField, value: string) => encryptField(value, `bookings.${field}:${id}`);
+
+function dec(doc: BookingDoc, field: PersonalField): string | null {
+  const v = doc[field];
+  if (v == null) return null;
+  return isEncrypted(v) ? decryptField(v, `bookings.${field}:${doc._id}`) : v;
+}
+
+const sortedHours = (hours: number[]) => [...hours].sort((a, b) => a - b);
+
+function startOf(date: string, hour: number): Date {
+  return new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+05:30`);
+}
+
+const emailStatus = (state: EmailState): EmailStatus => ({ state, attempts: 0 });
+
+/** A booking confirmed with less than the reminder lead left gets no reminder. */
+const reminderFor = (startsAt: Date, now: number, canEmail = true): EmailStatus =>
+  emailStatus(canEmail && startsAt.getTime() - now >= REMINDER_LEAD ? "pending" : "skipped");
+
+function toView(doc: BookingDoc): BookingView {
+  return {
+    id: doc._id,
+    ref: doc.ref,
+    station: doc.station,
+    date: doc.date,
+    hours: doc.hours,
+    amount: doc.amount,
+    status: doc.status,
+    source: doc.source,
+    customer: { name: dec(doc, "name") ?? "", phone: dec(doc, "phone"), email: dec(doc, "email") },
+    upiRef: dec(doc, "upiRef"),
+    upiRefSource: doc.upiRefSource ?? null,
+    screenshotPath: doc.screenshotPath ?? null,
+    flags: doc.flags,
+    note: doc.note ?? null,
+    emails: doc.emails,
+    createdAt: doc.createdAt,
+    holdExpiresAt: doc.holdExpiresAt,
+    confirmedAt: doc.confirmedAt,
+    reversedAt: doc.reversedAt,
+    reverseReason: doc.reverseReason ?? null,
+  };
+}
+
+/** Live lock: confirmed (no expiry) or a hold that has not lapsed. */
+const isLive = (l: LockDoc, now: number) => !l.expiresAt || l.expiresAt.getTime() > now;
+
+/**
+ * Takes the locks in order for `bookingId`, with `expiresAt` for a hold or none for a confirmed booking. A lock
+ * is taken if it is free, already this booking's, or a lapsed hold (replaced atomically). On the first failure
+ * it releases the locks it took and returns false.
+ */
+async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt: Date | null, now: number): Promise<boolean> {
+  const col = locksCol(db);
+  const body = expiresAt ? { bookingId, expiresAt } : { bookingId };
+  const taken: string[] = [];
+  const release = () => col.deleteMany({ _id: { $in: taken }, bookingId });
+  for (const _id of ids) {
+    try {
+      try {
+        await col.insertOne({ _id, ...body });
+        taken.push(_id);
+        continue;
+      } catch (e) {
+        if (!isDuplicate(e)) throw e;
+      }
+      const replaced = await col.findOneAndReplace(
+        { _id, $or: [{ bookingId }, { expiresAt: { $lte: new Date(now) } }] },
+        body,
+      );
+      if (!replaced) {
+        await release();
+        return false;
+      }
+      taken.push(_id);
+    } catch (e) {
+      await release();
+      throw e;
+    }
+  }
+  return true;
+}
+
+/** Hours among `hours` live-locked by another booking. */
+async function takenHours(db: Db, bookingId: string, station: string, date: string, hours: number[], now: number) {
+  const ids = hours.map((h) => lockId(station, date, h));
+  const locks = await locksCol(db).find({ _id: { $in: ids } }).toArray();
+  const live = new Set(locks.filter((l) => l.bookingId !== bookingId && isLive(l, now)).map((l) => l._id));
+  return hours.filter((h) => live.has(lockId(station, date, h)));
+}
+
+/** Inserts a new booking, drawing a fresh ref and token if either collides. */
+async function insertBooking(db: Db, build: () => BookingDoc): Promise<BookingDoc> {
+  for (let attempt = 0; ; attempt++) {
+    const doc = build();
+    try {
+      await bookingsCol(db).insertOne(doc);
+      return doc;
+    } catch (e) {
+      if (attempt >= 5 || !(duplicateOf(e, "ref") || duplicateOf(e, "token"))) throw e;
+    }
+  }
+}
+
+type Taken = { ok: false; reason: "taken"; hours: number[] };
+
+/** Locks the hours, then inserts the booking; releases the locks if the insert fails. */
+async function createWithLocks(
+  db: Db,
+  slot: { station: StationId; date: string; hours: number[] },
+  expiresAt: Date | null,
+  now: number,
+  build: (id: string, hours: number[]) => Omit<BookingDoc, "_id" | "ref" | "token">,
+): Promise<{ ok: true; doc: BookingDoc } | Taken> {
+  const id = new ObjectId().toHexString();
+  const hours = sortedHours(slot.hours);
+  const ids = hours.map((h) => lockId(slot.station, slot.date, h));
+  if (!(await acquireLocks(db, id, ids, expiresAt, now))) {
+    const taken = await takenHours(db, id, slot.station, slot.date, hours, now);
+    // A lock can be released between the failure and the read; report the first hour then.
+    return { ok: false, reason: "taken", hours: taken.length ? taken : [hours[0]] };
+  }
+  try {
+    const doc = await insertBooking(db, () => ({ _id: id, ref: newRef(), token: newToken(), ...build(id, hours) }));
+    return { ok: true, doc };
+  } catch (e) {
+    await locksCol(db).deleteMany({ bookingId: id });
+    throw e;
+  }
+}
+
+export async function availability(db: Db, date: string, now: number): Promise<Record<StationId, number[]>> {
+  const out = Object.fromEntries(STATION_IDS.map((s) => [s, [] as number[]])) as Record<StationId, number[]>;
+  const ids = STATION_IDS.flatMap((s) => Array.from({ length: 24 }, (_, h) => lockId(s, date, h)));
+  const locks = await locksCol(db).find({ _id: { $in: ids } }).toArray();
+  for (const l of locks) {
+    if (!isLive(l, now)) continue;
+    const [station, , hour] = l._id.split(":");
+    out[station as StationId].push(Number(hour));
+  }
+  for (const s of STATION_IDS) out[s].sort((a, b) => a - b);
+  return out;
+}
+
+export async function holdBooking(
+  db: Db,
+  input: { station: StationId; date: string; hours: number[]; amount: number; customer: Customer; ipKey: string; holdMinutes?: number },
+  now: number,
+): Promise<{ ok: true; id: string; ref: string; holdExpiresAt: Date } | Taken | { ok: false; reason: "too-many-holds" }> {
+  const live = await bookingsCol(db).countDocuments(
+    { status: "held", holdExpiresAt: { $gt: new Date(now) }, ipKey: input.ipKey },
+    { limit: MAX_LIVE_HOLDS_PER_IP },
+  );
+  if (live >= MAX_LIVE_HOLDS_PER_IP) return { ok: false, reason: "too-many-holds" };
+
+  const holdExpiresAt = new Date(now + (input.holdMinutes ?? HOLD_MINUTES) * MIN);
+  const { customer } = input;
+  const r = await createWithLocks(db, input, holdExpiresAt, now, (id, hours) => ({
+    station: input.station,
+    date: input.date,
+    hours,
+    startsAt: startOf(input.date, hours[0]),
+    amount: input.amount,
+    status: "held",
+    source: "online",
+    name: enc(id, "name", customer.name.trim()),
+    phone: enc(id, "phone", customer.phone),
+    email: enc(id, "email", customer.email.trim().toLowerCase()),
+    ipKey: input.ipKey,
+    flags: [],
+    emails: { confirmation: emailStatus("pending"), owner: emailStatus("pending"), reminder: emailStatus("pending") },
+    createdAt: new Date(now),
+    holdExpiresAt,
+    confirmedAt: null,
+    reversedAt: null,
+  }));
+  if (!r.ok) return r;
+  return { ok: true, id: r.doc._id, ref: r.doc.ref, holdExpiresAt };
+}
+
+const OPEN: Filter<BookingDoc> = { status: { $in: ["held", "expired"] }, flags: { $ne: "late-payment" } };
+
+/**
+ * Records the screenshot. `path` null means a valid image arrived but storing it failed: the booking may still
+ * confirm, flagged `no-screenshot`. A later upload replaces the earlier one and its flags.
+ */
+export async function attachScreenshot(
+  db: Db,
+  id: string,
+  path: string | null,
+  ocr: { ref: string | null; amountSeen: boolean },
+): Promise<void> {
+  const doc = await bookingsCol(db).findOne({ _id: id, ...OPEN });
+  if (!doc) return;
+  const flags: BookingFlag[] = doc.flags.filter((f) => f !== "no-screenshot" && f !== "amount-not-seen");
+  if (path === null) flags.push("no-screenshot");
+  if (!ocr.amountSeen) flags.push("amount-not-seen");
+  await bookingsCol(db).updateOne(
+    { _id: id, ...OPEN },
+    ocr.ref
+      ? { $set: { screenshotPath: path, flags, ocrRefHash: upiRefHash(ocr.ref) } }
+      : { $set: { screenshotPath: path, flags }, $unset: { ocrRefHash: "" } },
+  );
+}
+
+const withFlags = (flags: BookingFlag[], ...add: (BookingFlag | false)[]) =>
+  [...new Set([...flags, ...add.filter((f): f is BookingFlag => Boolean(f))])];
+
+export async function confirmBooking(
+  db: Db,
+  id: string,
+  upiRef: string,
+  source: "ocr" | "typed",
+  now: number,
+): Promise<
+  | { ok: true; token: string }
+  | { ok: false; reason: "duplicate-ref" | "not-found" | "already" | "no-screenshot" }
+  | { ok: false; reason: "taken-late" }
+> {
+  const col = bookingsCol(db);
+  const doc = await col.findOne({ _id: id });
+  if (!doc) return { ok: false, reason: "not-found" };
+  if (doc.status === "confirmed" || doc.status === "reversed") return { ok: false, reason: "already" };
+  if (doc.flags.includes("late-payment")) return { ok: false, reason: "taken-late" };
+  if (doc.screenshotPath === undefined) return { ok: false, reason: "no-screenshot" };
+
+  const hash = upiRefHash(upiRef);
+  if (await col.findOne({ upiRefHash: hash, _id: { $ne: id } }, { projection: { _id: 1 } })) {
+    return { ok: false, reason: "duplicate-ref" };
+  }
+  const refSource: "ocr" | "typed" = source === "ocr" && doc.ocrRefHash === hash ? "ocr" : "typed";
+  const late = !doc.holdExpiresAt || doc.holdExpiresAt.getTime() <= now;
+  const refFields = { upiRef: enc(id, "upiRef", upiRef), upiRefHash: hash, upiRefSource: refSource };
+  const flags = withFlags(doc.flags, refSource === "typed" && "typed-ref", late && "late-payment");
+  const ids = doc.hours.map((h) => lockId(doc.station, doc.date, h));
+
+  if (!(await acquireLocks(db, id, ids, null, now))) {
+    // Paid after the hold lapsed, and the hours are someone else's now: the owner refunds. The ref is kept,
+    // so it stays used and the owner's email can show it.
+    await locksCol(db).deleteMany({ bookingId: id });
+    try {
+      await col.updateOne({ _id: id, ...OPEN }, { $set: { status: "expired", flags, ...refFields } });
+    } catch (e) {
+      if (duplicateOf(e, "upiRefHash")) return { ok: false, reason: "duplicate-ref" };
+      throw e;
+    }
+    return { ok: false, reason: "taken-late" };
+  }
+
+  const token = newToken();
+  let matched: number;
+  try {
+    const r = await col.updateOne(
+      { _id: id, ...OPEN },
+      {
+        $set: {
+          status: "confirmed", token, confirmedAt: new Date(now), flags, ...refFields,
+          "emails.reminder": reminderFor(doc.startsAt, now),
+        },
+      },
+    );
+    matched = r.matchedCount;
+  } catch (e) {
+    // Put the locks back as the hold had them (already lapsed, so free, if the hold had lapsed).
+    await locksCol(db).updateMany({ bookingId: id }, { $set: { expiresAt: doc.holdExpiresAt ?? new Date(now) } });
+    if (duplicateOf(e, "upiRefHash")) return { ok: false, reason: "duplicate-ref" };
+    throw e;
+  }
+  if (matched === 0) {
+    // Raced with a reverse or another confirm. Keep the locks only if the booking did end up confirmed.
+    const current = await col.findOne({ _id: id }, { projection: { status: 1 } });
+    if (current?.status !== "confirmed") await locksCol(db).deleteMany({ bookingId: id });
+    return { ok: false, reason: "already" };
+  }
+  return { ok: true, token };
+}
+
+export async function adminAddBooking(
+  db: Db,
+  input: { station: StationId; date: string; hours: number[]; name: string; phone?: string; email?: string; note?: string; amount?: number },
+  now: number,
+): Promise<{ ok: true; id: string } | Taken> {
+  const phone = input.phone?.trim() || undefined;
+  const email = input.email?.trim().toLowerCase() || undefined;
+  const note = input.note?.trim() || undefined;
+  const r = await createWithLocks(db, input, null, now, (id, hours) => {
+    const startsAt = startOf(input.date, hours[0]);
+    return {
+      station: input.station,
+      date: input.date,
+      hours,
+      startsAt,
+      amount: input.amount ?? 0,
+      status: "confirmed",
+      source: "admin",
+      name: enc(id, "name", input.name.trim()),
+      ...(phone ? { phone: enc(id, "phone", phone) } : {}),
+      ...(email ? { email: enc(id, "email", email) } : {}),
+      ...(note ? { note } : {}),
+      flags: [],
+      // The owner added it, so no owner email; the customer is emailed only if an address was given.
+      emails: {
+        confirmation: emailStatus(email ? "pending" : "skipped"),
+        owner: emailStatus("skipped"),
+        reminder: reminderFor(startsAt, now, Boolean(email)),
+      },
+      createdAt: new Date(now),
+      holdExpiresAt: null,
+      confirmedAt: new Date(now),
+      reversedAt: null,
+    };
+  });
+  return r.ok ? { ok: true, id: r.doc._id } : r;
+}
+
+/** Held or confirmed only. The booking is kept as `reversed`; its hours are freed and it gets no reminder. */
+export async function reverseBooking(db: Db, id: string, reason: string | undefined, now: number): Promise<{ ok: boolean }> {
+  const r = await bookingsCol(db).updateOne(
+    { _id: id, status: { $in: ["held", "confirmed"] } },
+    {
+      $set: {
+        status: "reversed", reversedAt: new Date(now), "emails.reminder.state": "skipped",
+        ...(reason?.trim() ? { reverseReason: reason.trim() } : {}),
+      },
+    },
+  );
+  if (r.matchedCount === 0) return { ok: false };
+  await locksCol(db).deleteMany({ bookingId: id });
+  return { ok: true };
+}
+
+export async function listDay(db: Db, date: string): Promise<BookingView[]> {
+  const docs = await bookingsCol(db).find({ date }).sort({ station: 1, startsAt: 1, createdAt: 1 }).toArray();
+  return docs.map(toView);
+}
+
+export async function getById(db: Db, id: string): Promise<BookingView | null> {
+  const doc = await bookingsCol(db).findOne({ _id: id });
+  return doc ? toView(doc) : null;
+}
+
+/** The confirmation page's view: the slot and the customer's first name only. */
+export async function getByToken(
+  db: Db,
+  token: string,
+): Promise<{ ref: string; station: StationId; date: string; hours: number[]; amount: number; firstName: string } | null> {
+  const doc = await bookingsCol(db).findOne({ token, status: "confirmed" });
+  if (!doc) return null;
+  const firstName = (dec(doc, "name") ?? "").trim().split(/\s+/)[0] ?? "";
+  return { ref: doc.ref, station: doc.station, date: doc.date, hours: doc.hours, amount: doc.amount, firstName };
+}
+
+/** Marks lapsed holds `expired` and deletes lapsed hold locks. Idempotent. */
+export async function expireHolds(db: Db, now: number): Promise<number> {
+  const at = new Date(now);
+  const r = await bookingsCol(db).updateMany({ status: "held", holdExpiresAt: { $lte: at } }, { $set: { status: "expired" } });
+  await locksCol(db).deleteMany({ expiresAt: { $lte: at } });
+  return r.modifiedCount;
+}
+
+const retryable = (kind: EmailKind): Filter<BookingDoc> => ({
+  $or: [
+    { [`emails.${kind}.state`]: "pending" },
+    { [`emails.${kind}.state`]: "failed", [`emails.${kind}.attempts`]: { $lt: MAX_EMAIL_ATTEMPTS } },
+  ],
+});
+
+/**
+ * Emails to send now. Confirmation: confirmed bookings. Owner: confirmed bookings, and late payments whose
+ * hours were gone (the owner refunds). Reminder: confirmed bookings starting within the next 15 minutes.
+ */
+export async function dueEmails(db: Db, now: number): Promise<{ id: string; kind: EmailKind }[]> {
+  const col = bookingsCol(db);
+  const ids = async (filter: Filter<BookingDoc>) =>
+    (await col.find(filter, { projection: { _id: 1 } }).sort({ createdAt: 1 }).toArray()).map((d) => d._id);
+  const confirmation = await ids({ status: "confirmed", ...retryable("confirmation") });
+  const owner = await ids({
+    $and: [
+      { $or: [{ status: "confirmed" }, { status: "expired", flags: "late-payment" }] },
+      retryable("owner"),
+    ],
+  });
+  const reminder = await ids({
+    status: "confirmed",
+    startsAt: { $gt: new Date(now), $lte: new Date(now + REMINDER_LEAD) },
+    ...retryable("reminder"),
+  });
+  return [
+    ...confirmation.map((id) => ({ id, kind: "confirmation" as const })),
+    ...owner.map((id) => ({ id, kind: "owner" as const })),
+    ...reminder.map((id) => ({ id, kind: "reminder" as const })),
+  ];
+}
+
+export async function markEmail(db: Db, id: string, kind: EmailKind, state: "sent" | "failed"): Promise<void> {
+  await bookingsCol(db).updateOne(
+    { _id: id },
+    { $set: { [`emails.${kind}.state`]: state }, $inc: { [`emails.${kind}.attempts`]: 1 } },
+  );
+}
+
+/**
+ * Retention: 180 days after a booking's slot, its customer details become "removed" and its transaction ID
+ * is dropped (the hash stays, so the ID stays used). Returns the screenshot paths for the caller to delete.
+ */
+export async function purgeOld(db: Db, now: number): Promise<{ purged: number; screenshotPaths: string[] }> {
+  const col = bookingsCol(db);
+  const old = await col
+    .find({ startsAt: { $lt: new Date(now - RETENTION) }, name: { $ne: REMOVED } }, { projection: { _id: 1, screenshotPath: 1 } })
+    .toArray();
+  if (old.length === 0) return { purged: 0, screenshotPaths: [] };
+  const r = await col.updateMany(
+    { _id: { $in: old.map((d) => d._id) } },
+    { $set: { name: REMOVED, phone: REMOVED, email: REMOVED, screenshotPath: null }, $unset: { upiRef: "", ocrRefHash: "" } },
+  );
+  return {
+    purged: r.modifiedCount,
+    screenshotPaths: old.map((d) => d.screenshotPath).filter((p): p is string => typeof p === "string"),
+  };
+}
