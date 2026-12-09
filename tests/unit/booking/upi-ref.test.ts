@@ -36,6 +36,19 @@ describe("findUpiRef", () => {
     expect(findUpiRef("UTR 1234567890123")).toBeNull();
   });
 
+  it("does not take a phone number for the ID", () => {
+    expect(findUpiRef("Paid to Ravi +91 98765 43210\nRs 1300")).toBeNull();
+    expect(findUpiRef("UTR\nRavi +91 98765 43210\n 412345678901")).toBe("412345678901");
+    expect(findUpiRef("Mobile 98765 43210")).toBeNull();
+    expect(findUpiRef("Paid to +919876543210")).toBeNull();
+    expect(findUpiRef("UPI Ref No. +919876543210 309812345678")).toBe("309812345678");
+  });
+
+  it("joins only the 4-4-4 grouping a UTR is shown in", () => {
+    expect(findUpiRef("UTR 41234 5678901")).toBeNull();
+    expect(findUpiRef("UTR 412 345 678 901")).toBeNull();
+  });
+
   it("does not join groups that would make more than 12 digits", () => {
     expect(findUpiRef("4123 4567 8901 2345")).toBeNull();
   });

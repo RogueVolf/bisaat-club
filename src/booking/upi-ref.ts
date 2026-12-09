@@ -17,24 +17,25 @@ const LABEL_REACH = 80;
 type Candidate = { value: string; start: number };
 
 /**
- * 12-digit numbers in the text: a run of exactly 12 digits with no digit either side, or digit groups split by
- * single spaces (for example `4123 4567 8901`) that together make exactly 12 digits. A 12-digit stretch of a
- * longer number is not one.
+ * 12-digit numbers in the text: a run of exactly 12 digits with no digit either side, or three groups of four
+ * split by single spaces (`4123 4567 8901`, the way apps print a UTR). A 12-digit stretch of a longer number is
+ * not one, and nothing after a `+` is: that is a phone number (`+919876543210`, `+91 98765 43210`).
  */
 function candidates(text: string): Candidate[] {
   const found: Candidate[] = [];
   // Maximal runs of digit groups joined by a single space or tab
   for (const m of text.matchAll(/\d+(?:[ \t]\d+)*/g)) {
+    const phone = text[m.index - 1] === "+";
     const groups = m[0].split(/[ \t]/);
-    const joined = groups.join("");
-    if (groups.length > 1 && joined.length === 12) {
-      found.push({ value: joined, start: m.index });
+    if (!phone && groups.length === 3 && groups.every((g) => g.length === 4)) {
+      found.push({ value: groups.join(""), start: m.index });
       continue;
     }
     // Otherwise each group stands alone (a 12-digit ID printed next to an amount, say)
     let offset = 0;
-    for (const g of groups) {
-      if (g.length === 12) found.push({ value: g, start: m.index + offset });
+    for (const [i, g] of groups.entries()) {
+      // After a +, the first group is a country code or a whole phone number
+      if (g.length === 12 && !(phone && i === 0)) found.push({ value: g, start: m.index + offset });
       offset += g.length + 1;
     }
   }
