@@ -1,0 +1,22 @@
+[
+  {
+    "file": "gpay.png",
+    "ref": "412345678901",
+    "amount": 1300
+  },
+  {
+    "file": "phonepe.png",
+    "ref": "309812345678",
+    "amount": 2600
+  },
+  {
+    "file": "paytm.png",
+    "ref": "512345678901",
+    "amount": 650
+  },
+  {
+    "file": "plain.png",
+    "ref": null,
+    "amount": 1950
+  }
+]

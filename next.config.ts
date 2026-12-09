@@ -8,6 +8,24 @@ const nextConfig: NextConfig = {
   // fetched the wrong shape. As <link> tags in <head> they are read after the viewport. The font preload moves
   // into <head> with them, in the same first chunk of HTML.
   reactMaxHeadersLength: 0,
+  // tesseract.js runs its OCR in a worker thread that it starts from a file path inside its own package, and that
+  // worker loads the Tesseract WebAssembly from tesseract.js-core at run time. Bundling would break both, so it
+  // stays a plain Node require. (sharp is on Next's built-in list already.)
+  serverExternalPackages: ["tesseract.js"],
+  // Files read at run time that the tracer cannot see: the bundled English model (src/server/bookings/ocr.ts),
+  // the worker script and its dependencies, and the core WebAssembly. Only the screenshot route OCRs.
+  outputFileTracingIncludes: {
+    "/api/book/**": [
+      "src/server/bookings/tessdata/eng.traineddata",
+      "node_modules/tesseract.js/package.json",
+      "node_modules/tesseract.js/src/**/*.js",
+      "node_modules/tesseract.js-core/package.json",
+      // tesseract.js 7.0.0 in Node passes a boolean where getCore expects an OEM, so it loads the full core (not
+      // the -lstm one) in whichever of plain, SIMD or relaxed-SIMD the CPU supports: ship all six, not .wasm.js
+      "node_modules/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}{,-lstm}.{js,wasm}",
+      "node_modules/{bmp-js,is-url,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*",
+    ],
+  },
   experimental: {
     // How long the browser may reuse a page it prefetched (src/components/PrefetchPages.tsx prefetches in
     // full, which Next caches for `static`). Next's default is 5 minutes; 60 s keeps owner edits from
