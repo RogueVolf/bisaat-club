@@ -10,15 +10,18 @@ test("robots.txt blocks the api and admin and names the sitemap", async ({ reque
   const body = await res.text();
   expect(body).toContain("Disallow: /api/");
   expect(body).toContain("Disallow: /admin");
+  expect(body).toContain("Disallow: /book/done/");
   expect(body).toMatch(/Sitemap: https?:\/\/[^/]+\/sitemap\.xml/);
 });
 
-test("sitemap.xml lists the home page and the seven pages", async ({ request }) => {
+test("sitemap.xml lists the home page, the seven pages and /book", async ({ request }) => {
   const res = await request.get("/sitemap.xml");
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("xml");
   const body = await res.text();
-  expect(body.match(/<loc>/g)).toHaveLength(8);
+  expect(body.match(/<loc>/g)).toHaveLength(9);
+  expect(body).toMatch(/<loc>https?:\/\/[^<]+\/book<\/loc>/);
+  expect(body).not.toContain("/book/done");
   expect(body).not.toContain("lastmod");
 });
 

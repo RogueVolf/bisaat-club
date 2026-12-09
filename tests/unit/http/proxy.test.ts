@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProxy, config } from "@/proxy";
 import { createRateLimiter } from "@/server/http/rate-limit";
 import { buildCsp, SECURITY_HEADERS } from "@/server/http/security-headers";
@@ -66,6 +66,80 @@ describe("proxy deny rules", () => {
 
   it("allows HEAD on api", () => {
     expect(isPassThrough(make()(req("/api/content", "HEAD")))).toBe(true);
+  });
+});
+
+describe("proxy write allowlist", () => {
+  const ID = "65a1b2c3d4e5f60718293a4b";
+
+  it.each([
+    "/api/book/hold",
+    `/api/book/${ID}/screenshot`,
+    `/api/book/${ID}/confirm`,
+    "/api/admin/login",
+    "/api/admin/logout",
+    "/api/admin/bookings",
+    `/api/admin/bookings/${ID}/reverse`,
+    "/api/jobs/tick",
+  ])("POST %s passes", (p) => {
+    expect(isPassThrough(make()(req(p, "POST")))).toBe(true);
+  });
+
+  it("GET /api/jobs/tick and the availability GET pass", () => {
+    expect(isPassThrough(make()(req("/api/jobs/tick")))).toBe(true);
+    expect(isPassThrough(make()(req("/api/book/availability?date=2026-12-13")))).toBe(true);
+  });
+
+  it.each([
+    ["POST", "/api/book/xyz/confirm"],
+    ["POST", "/api/book/65a1b2c3d4e5f60718293a4/confirm"],
+    ["POST", `/api/book/${ID}0/confirm`],
+    ["POST", `/api/book/${ID}/other`],
+    ["POST", "/api/book/availability"],
+    ["POST", "/api/book/hold/x"],
+    ["PUT", "/api/book/hold"],
+    ["DELETE", `/api/book/${ID}/confirm`],
+    ["PATCH", "/api/admin/bookings"],
+    ["POST", "/api/content"],
+    ["POST", "/api/admin/bookings/xyz/reverse"],
+    ["PUT", "/api/jobs/tick"],
+  ])("%s %s -> 405", (m, p) => {
+    const res = make()(req(p, m));
+    expect(res.status).toBe(405);
+    expect(res.headers.get("Allow")).toBe("GET, HEAD");
+  });
+
+  it("an allowed write still counts towards the per-IP limit", () => {
+    const p = make(1);
+    expect(isPassThrough(p(req("/api/book/hold", "POST", "5.5.5.5")))).toBe(true);
+    expect(p(req("/api/book/hold", "POST", "5.5.5.5")).status).toBe(429);
+  });
+});
+
+describe("proxy /admin", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("403 when either admin env var is unset", () => {
+    vi.stubEnv("ADMIN_PASSKEY", "");
+    vi.stubEnv("ADMIN_SESSION_SECRET", "");
+    expect(make()(req("/admin")).status).toBe(403);
+    vi.stubEnv("ADMIN_PASSKEY", "a-long-enough-passkey");
+    expect(make()(req("/admin")).status).toBe(403);
+    vi.stubEnv("ADMIN_PASSKEY", "");
+    vi.stubEnv("ADMIN_SESSION_SECRET", "a-session-secret-value");
+    expect(make()(req("/admin")).status).toBe(403);
+  });
+
+  it("passes with the CSP when both are set", () => {
+    vi.stubEnv("ADMIN_PASSKEY", "a-long-enough-passkey");
+    vi.stubEnv("ADMIN_SESSION_SECRET", "a-session-secret-value");
+    for (const p of ["/admin", "/Admin/", "/admin/x"]) {
+      const res = make()(req(p));
+      expect(isPassThrough(res)).toBe(true);
+      expect(res.headers.get("Content-Security-Policy")).toContain("nonce-");
+    }
   });
 });
 

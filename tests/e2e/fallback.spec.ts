@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { SEED } from "../../src/content/seed";
-import { E2E_BOOKING_CONFIRMED_SLUG } from "./hidden-slug";
 
 // Runs only in the "fallback" project, whose server cannot reach MongoDB.
 const { bookingUrl, bookingLabel } = SEED.settings;
@@ -29,9 +28,12 @@ test("with the database unreachable the inner pages render from the bundled seed
   await expect(page.locator("#page table")).toContainText("₹300");
 });
 
-test("the hidden booking page is off when BOOKING_CONFIRMED_SLUG is unset", async ({ request }) => {
-  // This server runs with the variable empty (playwright.fallback.config.ts).
-  for (const p of [`/${E2E_BOOKING_CONFIRMED_SLUG}`, `/${E2E_BOOKING_CONFIRMED_SLUG}/opengraph-image`]) {
-    expect((await request.get(p)).status()).toBe(404);
-  }
+test("with the bookings database unreachable /book offers WhatsApp instead", async ({ page }) => {
+  // The QR is in place (book-setup.ts), so booking is on, but the database cannot be reached.
+  const res = await page.goto("/book");
+  expect(res!.status()).toBe(200);
+  await expect(page.locator("h1")).toHaveText("Book a slot");
+  await expect(page.getByText("Online booking is unavailable right now")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+/);
+  await expect(page.getByRole("radio")).toHaveCount(0);
 });

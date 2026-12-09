@@ -10,7 +10,9 @@ export default defineConfig({
   testMatch: /fallback\.spec/,
   outputDir: "test-results/e2e-fallback",
   reporter: [["list"]],
-  globalTeardown: "./tests/e2e/clear-content-cache.ts",
+  // A test QR in public/pay/, so /book is "on" and meets the unreachable database
+  globalSetup: "./tests/e2e/book-setup.ts",
+  globalTeardown: ["./tests/e2e/clear-content-cache.ts", "./tests/e2e/book-teardown.ts"],
   use: { baseURL },
   projects: [{ name: "fallback", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } } }],
   webServer: {
@@ -19,7 +21,12 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 180_000,
-    // The hidden booking page is off here (empty slug), so fallback.spec can check it 404s when unset.
-    env: { MONGODB_URI_READ: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500", BOOKING_CONFIRMED_SLUG: "" },
+    // The bookings database is unreachable too.
+    env: {
+      MONGODB_URI_READ: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500",
+      MONGODB_URI_BOOKINGS: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500",
+      // Screenshot storage counts as available (src/server/bookings/standins.ts), so only the database is down
+      BOOKINGS_LOCAL_STANDINS: "1",
+    },
   },
 });

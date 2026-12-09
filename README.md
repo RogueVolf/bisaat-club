@@ -41,10 +41,10 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `RATE_LIMIT_PER_MINUTE` | API requests per minute per IP before 429 (default 60) |
 | `SITE_URL` | Public base URL, used for metadata, Open Graph and structured data. Set it in production to the canonical domain. If unset on Vercel production, the project's production domain (`VERCEL_PROJECT_PRODUCTION_URL`, chosen by Vercel) is used, which may be a host that redirects. Previews use their own host |
 | `GOOGLE_SITE_VERIFICATION` | Optional. The verification code Google Search Console gives for the URL-prefix property. When set, the site renders the `google-site-verification` meta tag; when unset, no tag is rendered |
-| `BOOKING_CONFIRMED_SLUG` | Optional, temporary. The path of the hidden booking confirmation page (`/<value>`): 16 to 80 characters of `a-z`, `0-9` and `-`. Server only: the owner sets it in Vercel and it is never committed, because the repository is public. Anyone with the URL can open the page. Unset or invalid, the page is off and its path 404s. Remove the variable and the page once phase 3 bookings exist |
 | `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD` | Docker compose: MongoDB root user |
 | `MONGO_APP_RO_PASSWORD`, `MONGO_APP_RW_PASSWORD` | Docker compose: passwords for the two app users |
 | `MONGODB_URI_TEST` | Root URI for the seed integration test (throwaway databases) |
+| `BOOKINGS_LOCAL_STANDINS` | Test only: `1` lets a local production build (the e2e servers) keep screenshots and emails in `.data/` like development does. Ignored on Vercel; never set it there |
 
 ## Scripts
 
@@ -54,7 +54,7 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript |
 | `npm test` | Unit tests plus the Docker-backed integration test (needs MongoDB running and `MONGODB_URI_TEST`) |
-| `npm run test:e2e` | Playwright smoke tests: the main suite (builds and serves on port 3200; WebKit iPhone 13 and iPhone SE, plus a 390x844 Chromium sanity project), then the database-down fallback suite (`playwright.fallback.config.ts`, port 3201, same build, MongoDB unreachable) |
+| `npm run test:e2e` | Playwright smoke tests: the main suite (builds and serves on port 3200; WebKit iPhone 13 and iPhone SE, plus a 390x844 Chromium sanity project), then the database-down fallback suite (`playwright.fallback.config.ts`, port 3201, same build, MongoDB unreachable). The booking tests use the local MongoDB (`MONGODB_URI_WRITE` stands in for the bookings user), put a test QR in `public/pay/` for the run and delete it, and the bookings they made, afterwards |
 | `npm run posters [url]` | Screenshots every zone, day and night, in two shapes from the production build (serves it on port 3200, or uses the given URL) into `public/posters/*.webp`, each under 40 KB: the picture shown until the live view draws |
 | `npm run measure:load [url]` | Median ttfb/fcp/lcp/dcl/load on `/` and `/visit`, throttled phone and laptop profiles (default `http://localhost:3200`) |
 | `npm run measure:iphone` | Frame-time and load measurements for iPhone-class devices |
@@ -120,7 +120,7 @@ Vercel builds and runs the app with no extra configuration: `vercel.json` only p
 1. **Atlas.** Create the cluster in AWS Mumbai (`ap-south-1`) so it sits next to the functions. Create two database users scoped to the `bisaat` database: `bisaat_ro` with `read`, and `bisaat_rw` with `readWrite` plus a custom role granting `collMod`, `createCollection` and `createIndex` on `bisaat` (the same roles as `docker/mongo-init/01-users.js`). Use the `mongodb+srv://` strings Atlas gives you; they use TLS, which the app requires in production.
 2. **Network access.** Atlas allows connections by IP address only, and Vercel functions have no fixed outbound IP without the paid Static IPs add-on (not bought for now). So the Atlas IP Access List has `0.0.0.0/0`. The database is protected by TLS, long random per-user passwords, the site holding only the read-only user, and server-side encryption of personal data. Restricting by domain is not possible: a domain names where visitors arrive, not where the app's database connections come from. See `docs/security.md`.
 3. **Seed once**, from your machine (add your own IP to the Atlas access list temporarily): `MONGODB_URI_WRITE='<rw srv uri>' MONGODB_DB=bisaat npm run seed -- --if-empty`. The write URI never goes into Vercel.
-4. **Vercel project env vars**: `MONGODB_URI_READ`, `MONGODB_DB` and `DATA_ENCRYPTION_KEY` (Production and Preview; the same key wherever the same database is used), optionally `RATE_LIMIT_PER_MINUTE`, `GOOGLE_SITE_VERIFICATION` and the temporary `BOOKING_CONFIRMED_SLUG` (sensitive; see the env table). Mark the URI and the key as sensitive. `SITE_URL` can stay unset while the site uses its `*.vercel.app` address: Vercel's production URL is used automatically. Mark the URI as sensitive.
+4. **Vercel project env vars**: `MONGODB_URI_READ`, `MONGODB_DB` and `DATA_ENCRYPTION_KEY` (Production and Preview; the same key wherever the same database is used), optionally `RATE_LIMIT_PER_MINUTE` and `GOOGLE_SITE_VERIFICATION`. Mark the URI and the key as sensitive. `SITE_URL` can stay unset while the site uses its `*.vercel.app` address: Vercel's production URL is used automatically. Mark the URI as sensitive.
 5. **Domain.** The site uses the `<project>.vercel.app` address Vercel assigns. The whole `.app` top-level domain is on browsers' HSTS preload list, so HTTPS is enforced with nothing to submit. If a custom domain is added later: make the apex the primary domain in Vercel, set `SITE_URL`, and see `docs/security.md` before submitting it for preload.
 6. **Rate limiting.** The in-app limit is per function instance. Add a Vercel Firewall rate-limit rule on `/api/*` for a real limit.
 

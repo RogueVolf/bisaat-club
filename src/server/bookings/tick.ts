@@ -11,6 +11,7 @@ import {
   type BookingView, type EmailKind,
 } from "./repository";
 import { deleteScreenshot, getScreenshot } from "./screenshots";
+import { localStandInsAllowed } from "./standins";
 
 // Logs carry the booking reference only, never a name, address, number or error text.
 
@@ -32,7 +33,7 @@ async function screenshotAttachment(b: BookingView): Promise<MailMessage["attach
 function ownerAddress(): string {
   const to = process.env.OWNER_EMAIL?.trim();
   if (to) return to;
-  if (process.env.NODE_ENV === "production") throw new ConfigError("OWNER_EMAIL is not set");
+  if (!localStandInsAllowed()) throw new ConfigError("OWNER_EMAIL is not set");
   return "owner@bisaat.invalid";
 }
 

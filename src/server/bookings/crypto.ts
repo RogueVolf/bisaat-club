@@ -29,6 +29,14 @@ export function upiRefHash(ref: string): string {
   return hmac("bookings.upiRef.v1", ref);
 }
 
+/**
+ * Proof that a browser made the hold for a booking, kept in an HttpOnly cookie: the screenshot and confirm
+ * routes need it, because booking ids (ObjectIds) are partly predictable and must not work on their own.
+ */
+export function holdProof(bookingId: string): string {
+  return hmac("bookings.hold.v1", bookingId);
+}
+
 /** Rate-limit and hold-count key for a client IP: the raw IP is never stored. */
 export function ipKey(ip: string): string {
   return hmac("rateLimits.ip.v1", ip);

@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { MongoClient, type Db } from "mongodb";
 import { SEED } from "../src/content/seed";
+import { ensureBookingIndexes } from "../src/server/db/booking-indexes";
 import { COLLECTIONS, VALIDATION_OPTIONS, VALIDATORS } from "../src/server/db/validators";
 
 const WA_URL = "https://wa.me/919945205694";
@@ -83,16 +84,6 @@ async function backfillSettings(db: Db) {
       },
     },
   ]);
-}
-
-async function ensureBookingIndexes(db: Db) {
-  const bookings = db.collection(COLLECTIONS.bookings);
-  await bookings.createIndex({ ref: 1 }, { unique: true });
-  await bookings.createIndex({ token: 1 }, { unique: true });
-  await bookings.createIndex({ upiRefHash: 1 }, { unique: true, partialFilterExpression: { upiRefHash: { $exists: true } } });
-  await bookings.createIndex({ date: 1, station: 1 });
-  await bookings.createIndex({ status: 1, holdExpiresAt: 1 });
-  await db.collection(COLLECTIONS.rateLimits).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 }
 
 export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<SeedCounts> {

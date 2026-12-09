@@ -13,9 +13,14 @@ const nextConfig: NextConfig = {
   // stays a plain Node require. (sharp is on Next's built-in list already.)
   serverExternalPackages: ["tesseract.js"],
   // Files read at run time that the tracer cannot see: the bundled English model (src/server/bookings/ocr.ts),
-  // the worker script and its dependencies, and the core WebAssembly. Only the screenshot route OCRs.
+  // the worker script and its dependencies, and the core WebAssembly. Only the screenshot route OCRs (the other
+  // booking routes carry the files too; the glob is per route group).
   outputFileTracingIncludes: {
+    // The off switch (src/server/bookings/open.ts) looks for the owner's QR on disk. On Vercel public/ is served
+    // from the CDN and is not in the functions' files, so it is traced into every route that checks it.
+    "/book": ["public/pay/upi-qr.png"],
     "/api/book/**": [
+      "public/pay/upi-qr.png",
       "src/server/bookings/tessdata/eng.traineddata",
       "node_modules/tesseract.js/package.json",
       "node_modules/tesseract.js/src/**/*.js",

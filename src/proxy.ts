@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { clientIp } from "@/server/http/client-ip";
 import { createRateLimiter, type RateLimiter } from "@/server/http/rate-limit";
 import { buildCsp, SECURITY_HEADERS } from "@/server/http/security-headers";
 
@@ -10,17 +11,6 @@ interface ProxyDeps {
 function withSecurityHeaders<T extends Response>(res: T): T {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
   return res;
-}
-
-// The app must run behind exactly one trusted reverse proxy or platform edge that overwrites or
-// appends x-forwarded-for with the real client IP (and sets x-forwarded-proto). Only the rightmost
-// entry is trusted; everything to its left is client-controlled. Do not expose the app directly:
-// Next only fills x-forwarded-for with `??=`, so a directly connected client could set the
-// rightmost entry itself and bypass the limit.
-function clientIp(request: NextRequest): string {
-  const parts = request.headers.get("x-forwarded-for")?.split(",") ?? [];
-  const fwd = parts[parts.length - 1]?.trim();
-  return fwd || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 /** Canonical form of a request path for deny/route checks. Returns null if undecodable. */
@@ -60,6 +50,26 @@ function newNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+const OBJECT_ID = "[0-9a-f]{24}";
+
+/** The only non-GET API routes, as normalized (lowercase) paths. Everything else answers 405. */
+const WRITE_ROUTES: RegExp[] = [
+  /^\/api\/book\/hold$/,
+  new RegExp(`^/api/book/${OBJECT_ID}/(?:screenshot|confirm)$`),
+  /^\/api\/admin\/(?:login|logout|bookings)$/,
+  new RegExp(`^/api/admin/bookings/${OBJECT_ID}/reverse$`),
+  /^\/api\/jobs\/tick$/,
+];
+
+function writeAllowed(method: string, path: string): boolean {
+  return method === "POST" && WRITE_ROUTES.some((r) => r.test(path));
+}
+
+/** The owner page exists only when both of its secrets are configured. */
+function adminEnabled(): boolean {
+  return Boolean(process.env.ADMIN_PASSKEY?.trim() && process.env.ADMIN_SESSION_SECRET?.trim());
+}
+
 export function createProxy({ limiter, isDev }: ProxyDeps) {
   return function handle(request: NextRequest): NextResponse {
     const lower = normalizePath(request.nextUrl.pathname);
@@ -68,7 +78,7 @@ export function createProxy({ limiter, isDev }: ProxyDeps) {
     }
     const method = request.method.toUpperCase();
 
-    if (lower === "/admin" || lower.startsWith("/admin/")) {
+    if ((lower === "/admin" || lower.startsWith("/admin/")) && !adminEnabled()) {
       return withSecurityHeaders(
         new NextResponse("Forbidden", {
           status: 403,
@@ -79,7 +89,7 @@ export function createProxy({ limiter, isDev }: ProxyDeps) {
 
     const isApi = lower === "/api" || lower.startsWith("/api/");
     if (isApi) {
-      if (method !== "GET" && method !== "HEAD") {
+      if (method !== "GET" && method !== "HEAD" && !writeAllowed(method, lower)) {
         return withSecurityHeaders(
           new NextResponse("Method Not Allowed", {
             status: 405,
@@ -87,7 +97,7 @@ export function createProxy({ limiter, isDev }: ProxyDeps) {
           }),
         );
       }
-      const result = limiter.hit(clientIp(request));
+      const result = limiter.hit(clientIp(request.headers));
       if (!result.ok) {
         return withSecurityHeaders(
           new NextResponse("Too Many Requests", {

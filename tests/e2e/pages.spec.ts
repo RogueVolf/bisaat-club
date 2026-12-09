@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { PAGE_SLUGS, pageTitle } from "../../src/content/pages";
 import { SEED } from "../../src/content/seed";
-import { E2E_BOOKING_CONFIRMED_SLUG } from "./hidden-slug";
 
 test("menu button opens the page menu; Escape closes it and returns focus", async ({ page }) => {
   await page.goto("/");
@@ -255,29 +254,4 @@ test("an early tap shows the loading state before the page arrives", async ({ pa
   const h1 = (await page.locator("h1").boundingBox())!;
   expect(Math.abs(h1.y - bar.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(h1.x - bar.x)).toBeLessThanOrEqual(1);
-});
-
-test.describe("hidden booking confirmation page", () => {
-  // The main e2e server sets BOOKING_CONFIRMED_SLUG to this test-only value (playwright.config.ts).
-  const path = `/${E2E_BOOKING_CONFIRMED_SLUG}`;
-
-  test("renders, is not indexable and is not linked or listed anywhere", async ({ page, request }) => {
-    const res = await page.goto(path);
-    expect(res?.status()).toBe(200);
-    await expect(page.locator("h1")).toHaveText("You're booked.");
-    await expect(page.locator("main")).toContainText("15 minutes");
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Booking confirmed · Bisaat Club");
-    const ogUrl = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
-    expect(ogUrl.pathname).toBe(`${path}/opengraph-image`);
-    const og = await request.get(ogUrl.pathname + ogUrl.search);
-    expect(og.status()).toBe(200);
-    expect(og.headers()["content-type"]).toContain("image/png");
-    for (const p of ["/", "/visit"]) {
-      const html = await (await request.get(p)).text();
-      expect(html).not.toContain("booking-confirmed");
-    }
-    expect(await (await request.get("/sitemap.xml")).text()).not.toContain("booking-confirmed");
-    expect(await (await request.get("/robots.txt")).text()).not.toContain("booking-confirmed");
-  });
 });

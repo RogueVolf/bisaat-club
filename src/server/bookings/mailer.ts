@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
 import { ConfigError } from "@/server/errors";
+import { localStandInsAllowed } from "./standins";
 
 export type MailMessage = {
   to: string;
@@ -17,7 +18,8 @@ const OUTBOX = ".data/outbox";
 const gmailUser = () => process.env.GMAIL_USER?.trim() ?? "";
 const gmailPassword = () => process.env.GMAIL_APP_PASSWORD?.trim() ?? "";
 const gmailConfigured = () => Boolean(gmailUser() && gmailPassword());
-const production = () => process.env.NODE_ENV === "production";
+// "production" here means no local stand-in: a real production server (see standins.ts)
+const production = () => !localStandInsAllowed();
 
 /** Mail can be sent: Gmail credentials, or the file stand-in outside production. */
 export function mailConfigured(): boolean {

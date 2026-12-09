@@ -4,6 +4,7 @@ import path from "node:path";
 import { del, get, put } from "@vercel/blob";
 import sharp from "sharp";
 import { ConfigError } from "@/server/errors";
+import { localStandInsAllowed } from "./standins";
 
 /**
  * Payment screenshots: checked and re-encoded with sharp, then kept in private Vercel Blob (never a public URL;
@@ -49,7 +50,7 @@ const BLOB_PATH = /^screenshots\/([A-Za-z0-9_-]{1,64})\.webp$/;
 const LOCAL_PATH = /^\.data\/screenshots\/([A-Za-z0-9_-]{1,64})\.webp$/;
 
 const blobConfigured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
-const localAllowed = () => process.env.NODE_ENV !== "production";
+const localAllowed = localStandInsAllowed;
 const localFile = (id: string) => path.join(process.cwd(), LOCAL_DIR, `${id}.webp`);
 
 /** Whether screenshots can be stored: a Blob token, or the local stand-in outside production. */
