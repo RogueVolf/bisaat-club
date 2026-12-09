@@ -9,8 +9,10 @@ import {
 test.skip(!process.env.MONGODB_URI_BOOKINGS, "needs the local MongoDB (MONGODB_URI_WRITE in .env)");
 test.describe.configure({ timeout: 90_000 });
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": newTestIp() });
+// On the context, not the page: page.request (used for API calls in some tests) only gets context headers, and a
+// request without a test address would be keyed to "unknown" and never cleaned up by teardown.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": newTestIp() });
 });
 
 test("books a slot end to end: QR, screenshot, the ID read by OCR, the confirmation page", async ({ page, browser, request }, info) => {

@@ -315,6 +315,9 @@ html[data-mode="night"] .adm .bk-field select,html[data-mode="night"] .adm .bk-f
 .adm-booked{border-color:var(--cta);background:var(--cta)}
 .adm-booked .adm-h-t,.adm-booked .adm-h-s{color:var(--cta-text)}
 .adm-held{border-style:dashed;border-color:var(--deep-amber);background:color-mix(in srgb,var(--amber) 22%,transparent)}
+/* Narrow phones: booked cells share a fill, so keep their labels apart */
+@media (max-width:359px){ .adm-hours{gap:5px} .adm-h{padding:4px 3px} .adm-h-t{font-size:12px} .adm-h-s{font-size:9px;letter-spacing:.01em} }
+.adm-shell #open{display:none}
 @media (min-width:760px){ .adm-hours{grid-template-columns:repeat(12,minmax(0,1fr))} #page .adm-add{flex:0 0 auto;min-width:200px} }
 #page .adm-empty{margin:0;padding:12px 0}
 .adm-b{margin:0 0 12px;padding:14px;border:1.5px solid var(--line);border-radius:14px}
@@ -333,7 +336,7 @@ html[data-mode="night"] .adm .bk-field select,html[data-mode="night"] .adm .bk-f
 #page .adm-b dd a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0;font-weight:700}
 .adm-b small{font-size:13px;color:color-mix(in srgb,var(--text) 75%,transparent)}
 .adm-ref,.adm-upi{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.adm-emails{display:flex;flex-wrap:wrap;gap:0 12px;margin:0;padding:0;list-style:none}
+.adm-emails{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
 .adm-e-failed{font-weight:700;color:var(--bad)}
 #page .adm-shot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px;font-weight:700;text-decoration:none}
 .adm-shot img{display:block;width:96px;height:192px;object-fit:cover;object-position:top;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line)}

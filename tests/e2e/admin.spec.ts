@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { istToday } from "../../src/booking/rules";
+import { istHourNow, istToday } from "../../src/booking/rules";
 import { ADMIN_PASSKEY } from "./admin-env";
 import { E2E_ADMIN_NOTE, TEST_NET } from "./book-data";
 import {
@@ -14,8 +14,10 @@ test.describe.configure({ timeout: 90_000 });
 
 const PROJECT_IP: Record<string, number> = { "iphone-13": 200, "iphone-se": 201, "chromium-390": 202 };
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": newTestIp() });
+// On the context, not the page: page.request (used for API calls in some tests) only gets context headers, and a
+// request without a test address would be keyed to "unknown" and never cleaned up by teardown.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": newTestIp() });
 });
 
 async function signIn(page: Page) {
@@ -104,7 +106,7 @@ test("a booking made through /book appears with phone, email, ID, screenshot and
   await expect(card.getByRole("heading")).toHaveText(`${STATION_NAME[slot.station]} · ${range(slot.start, 1)}`);
   await expect(card).toContainText("Confirmed");
   await expect(card).toContainText("Esha Tester");
-  await expect(card.getByRole("link", { name: "+919876543210" })).toHaveAttribute("href", "tel:+919876543210");
+  await expect(card.getByRole("link", { name: "+91 98765 43210" })).toHaveAttribute("href", "tel:+919876543210");
   await expect(card.getByRole("link", { name: "esha.tester@example.com" })).toHaveAttribute("href", "mailto:esha.tester@example.com");
   await expect(card).toContainText(upiRef);
   await expect(card).toContainText("typed by the customer");
@@ -137,7 +139,15 @@ test("Add booking confirms at once and blocks the hours on /book", async ({ page
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 
+  // Today, only the hour under way onwards is offered
   await opener.click();
+  await dialog.getByLabel("Day").fill(istToday(Date.now()));
+  const first = Math.max(11, istHourNow(Date.now()));
+  const offered = await dialog.getByLabel("Start").locator("option").allTextContents();
+  expect(offered[0] ?? "none").toBe(first <= 22 ? hourName(first) : "none");
+  await dialog.getByLabel("Day").fill(slot.date);
+  await expect(dialog.getByLabel("Start").locator("option").first()).toHaveText("11 AM");
+
   await dialog.getByLabel("Station").selectOption(slot.station);
   await expect(dialog.getByLabel("Day")).toHaveValue(slot.date);
   await dialog.getByLabel("Start").selectOption(String(slot.start));

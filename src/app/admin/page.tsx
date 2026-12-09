@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { formatHour, istToday } from "@/booking/rules";
+import { formatHour, istHourNow, istToday } from "@/booking/rules";
+import { formatPhone } from "@/content/format";
 import type { PriceItem, StationId } from "@/content/schema";
 import { requireAdmin } from "@/server/admin/session";
 import { formatDate, formatRange } from "@/server/bookings/emails";
@@ -158,8 +159,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>
         ) : null}
         <AddBooking
+          key={date}
           stations={stations.map((id) => ({ id, name: names[id] }))}
           date={date < today ? today : date}
+          today={today}
+          currentHour={istHourNow(now)}
           firstHour={firstHour}
           lastHour={lastHour}
         />
@@ -234,7 +238,7 @@ function BookingCard({ b, station }: { b: BookingView; station: string }) {
           <dt>Name</dt>
           <dd>{b.customer.name}</dd>
           <dt>Phone</dt>
-          <dd>{b.customer.phone ? <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a> : "—"}</dd>
+          <dd>{b.customer.phone ? <a href={`tel:${b.customer.phone}`}>{formatPhone(b.customer.phone)}</a> : "—"}</dd>
           <dt>Email</dt>
           <dd>{b.customer.email ? <a href={`mailto:${b.customer.email}`}>{b.customer.email}</a> : "—"}</dd>
           <dt>Amount</dt>

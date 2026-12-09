@@ -82,7 +82,7 @@ describe("POST /api/admin/login", () => {
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/admin");
     const cookie = res.headers.get("set-cookie")!;
-    expect(cookie).toMatch(/^bc_admin=v1\.\d+\.[A-Za-z0-9_-]{43}; Path=\/; Max-Age=43200; HttpOnly; SameSite=Strict; Secure$/);
+    expect(cookie).toMatch(/^bc_admin=v1\.\d+\.[A-Za-z0-9_-]{43}; Path=\/; Max-Age=43200; HttpOnly; SameSite=Lax; Secure$/);
     expect(m.hitLimit).toHaveBeenCalledTimes(1);
     expect(m.hitLimit.mock.calls[0].slice(1, 4)).toEqual([expect.stringMatching(/^passkey:[0-9a-f]{64}$/), 5, 60_000]);
     expect(m.releaseLimit).toHaveBeenCalledTimes(1);

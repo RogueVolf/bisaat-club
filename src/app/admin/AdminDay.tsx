@@ -81,11 +81,16 @@ type StationOption = { id: StationId; name: string };
 export function AddBooking({
   stations,
   date,
+  today,
+  currentHour,
   firstHour,
   lastHour,
 }: {
   stations: StationOption[];
   date: string;
+  /** Today in IST and the hour under way, from the server: today only that hour onwards can be added. */
+  today: string;
+  currentHour: number;
   firstHour: number;
   lastHour: number;
 }) {
@@ -97,10 +102,21 @@ export function AddBooking({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
-  const [start, setStart] = useState(firstHour);
+  const earliest = (d: string) => (d === today ? Math.max(firstHour, currentHour) : firstHour);
+  const [day, setDay] = useState(date);
+  const [start, setStart] = useState(earliest(date));
   const [hours, setHours] = useState(1);
-  const maxHours = lastHour - start + 1;
-  const startHours = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i);
+  const from = earliest(day);
+  const startHours = Array.from({ length: Math.max(0, lastHour - from + 1) }, (_, i) => from + i);
+  const maxHours = Math.max(1, lastHour - start + 1);
+
+  /** A new day: keep the start if it is still offered, else the first hour offered, and re-clamp the length. */
+  function pickDay(d: string) {
+    setDay(d);
+    const s = Math.min(Math.max(start, earliest(d)), lastHour);
+    setStart(s);
+    setHours((n) => Math.min(n, lastHour - s + 1));
+  }
 
   function close() {
     setOpen(false);
@@ -143,7 +159,8 @@ export function AddBooking({
         setDone(`Booking added: ${label}.`);
         setOpen(false);
         form.reset();
-        setStart(firstHour);
+        setDay(date);
+        setStart(earliest(date));
         setHours(1);
         if (body.date !== date) router.push(`/admin?date=${body.date}`);
         else router.refresh();
@@ -223,7 +240,8 @@ export function AddBooking({
               id="adm-add-date"
               name="date"
               type="date"
-              defaultValue={date}
+              value={day}
+              onChange={(e) => pickDay(e.target.value)}
               required
               aria-invalid={Boolean(fieldErrors.date)}
               aria-describedby="adm-add-date-error"
@@ -251,6 +269,7 @@ export function AddBooking({
                   </option>
                 ))}
               </select>
+              {startHours.length === 0 ? <p className="bk-hint">No hours are left today. Pick another day.</p> : null}
             </div>
             <div className="bk-field">
               <label htmlFor="adm-add-hours">Hours</label>
@@ -349,7 +368,7 @@ export function AddBooking({
             ) : null}
           </p>
           <div className="bk-actions">
-            <button type="submit" className="bk-primary" aria-busy={busy}>
+            <button type="submit" className="bk-primary" aria-busy={busy} disabled={startHours.length === 0}>
               {busy ? "Saving…" : "Save booking"}
             </button>
             <button type="button" className="bk-secondary" onClick={close}>

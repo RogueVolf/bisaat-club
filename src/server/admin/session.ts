@@ -7,6 +7,8 @@ import { ConfigError } from "@/server/errors";
  * The owner's sign-in. One passkey (ADMIN_PASSKEY, at least 16 characters) compared in constant time, and a
  * 12-hour session cookie `bc_admin` = `v1.<expiresMs>.<hmac>`, HMAC-SHA256 with ADMIN_SESSION_SECRET over
  * `v1.<expiresMs>`. Changing the secret signs everyone out. Nothing about the session is stored server-side.
+ * SameSite=Lax, so the "Open admin" link in the owner's email arrives signed in; every admin write is a POST that
+ * also checks the exact Origin, so Lax adds no cross-site write path.
  */
 
 export const SESSION_COOKIE = "bc_admin";
@@ -75,7 +77,7 @@ function secureCookie(request: Request): boolean {
 }
 
 function cookieAttrs(request: Request, maxAgeS: number): string[] {
-  return ["Path=/", `Max-Age=${maxAgeS}`, "HttpOnly", "SameSite=Strict", ...(secureCookie(request) ? ["Secure"] : [])];
+  return ["Path=/", `Max-Age=${maxAgeS}`, "HttpOnly", "SameSite=Lax", ...(secureCookie(request) ? ["Secure"] : [])];
 }
 
 /** Set-Cookie for a new session. Secure whenever the request came over HTTPS, and always on Vercel. */

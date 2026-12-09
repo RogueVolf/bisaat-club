@@ -116,13 +116,14 @@ describe("requireAdmin", () => {
 describe("cookies on responses", () => {
   const req = (url = "http://localhost:3000/api/admin/login", headers: Record<string, string> = {}) => new Request(url, { method: "POST", headers });
 
-  it("the session cookie is HttpOnly, SameSite=Strict, Path=/, 12 hours", () => {
+  it("the session cookie is HttpOnly, SameSite=Lax (so the owner email's link works), Path=/, 12 hours", () => {
     const c = sessionCookie(req(), "v1.1.x");
     expect(c).toMatch(new RegExp(`^${SESSION_COOKIE}=v1\\.1\\.x;`));
     expect(c).toContain("Path=/;");
     expect(c).toContain(`Max-Age=${SESSION_MS / 1000}`);
     expect(c).toContain("HttpOnly");
-    expect(c).toContain("SameSite=Strict");
+    expect(c).toContain("SameSite=Lax");
+    expect(c).not.toContain("Strict");
     expect(c).not.toContain("Secure");
   });
 

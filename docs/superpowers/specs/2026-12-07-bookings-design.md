@@ -112,7 +112,7 @@ The club opens on 12 December 2026. The owner wants free services wherever possi
 
 - **Sign-in.**
   - `/admin` asks for the passkey (`ADMIN_PASSKEY`, at least 16 characters), compared in constant time.
-  - A correct passkey sets a signed, `HttpOnly`, `Secure`, `SameSite=Strict` session cookie for 12 hours, signed with `ADMIN_SESSION_SECRET`.
+  - A correct passkey sets a signed, `HttpOnly`, `Secure`, `SameSite=Lax` session cookie (Lax so the owner email's "Open admin" link works; every admin write is a POST with an exact Origin check) for 12 hours, signed with `ADMIN_SESSION_SECRET`.
   - Failed attempts are rate-limited per IP, 5 a minute, counted in `rateLimits`. A passkey re-entered to reverse a booking is checked on the server and counts towards the same limit.
   - If either env var is unset, `/admin` stays 403, as it is today.
 - **Bookings by day.** A list for the chosen day, today by default, showing:
