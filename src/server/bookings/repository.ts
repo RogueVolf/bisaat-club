@@ -150,32 +150,47 @@ function toView(doc: BookingDoc): BookingView {
 /** Live lock: confirmed (no expiry) or a hold that has not lapsed. */
 const isLive = (l: LockDoc, now: number) => !l.expiresAt || l.expiresAt.getTime() > now;
 
+/** Test seam: runs between a duplicate insert and the takeover attempt, to simulate a lock vanishing there. */
+export const lockTestHooks: { beforeTakeover?: (lockId: string) => Promise<void> } = {};
+
+const TAKE_ATTEMPTS = 3;
+
 /**
  * Takes the locks in order for `bookingId`, with `expiresAt` for a hold or none for a confirmed booking. A lock
- * is taken if it is free, already this booking's, or a lapsed hold (replaced atomically). On the first failure
- * it releases the locks it took and returns false.
+ * is taken if it is free, already this booking's, or a lapsed hold (replaced atomically). A lock deleted between
+ * the insert and the replace (by expireHolds or a reverse) is simply inserted again. On the first lock held live
+ * by another booking it releases the locks it took and returns that lock's id; null means all were taken.
  */
-async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt: Date | null, now: number): Promise<boolean> {
+async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt: Date | null, now: number): Promise<string | null> {
   const col = locksCol(db);
   const body = expiresAt ? { bookingId, expiresAt } : { bookingId };
   const taken: string[] = [];
   const release = () => col.deleteMany({ _id: { $in: taken }, bookingId });
-  for (const _id of ids) {
-    try {
+  const takeOne = async (_id: string): Promise<boolean> => {
+    for (let attempt = 0; attempt < TAKE_ATTEMPTS; attempt++) {
       try {
         await col.insertOne({ _id, ...body });
-        taken.push(_id);
-        continue;
+        return true;
       } catch (e) {
         if (!isDuplicate(e)) throw e;
       }
+      await lockTestHooks.beforeTakeover?.(_id);
       const replaced = await col.findOneAndReplace(
         { _id, $or: [{ bookingId }, { expiresAt: { $lte: new Date(now) } }] },
         body,
       );
-      if (!replaced) {
+      if (replaced) return true;
+      // Either another booking holds it live, or it was deleted since the insert: look before retrying.
+      const current = await col.findOne({ _id });
+      if (current && current.bookingId !== bookingId && isLive(current, now)) return false;
+    }
+    return false;
+  };
+  for (const _id of ids) {
+    try {
+      if (!(await takeOne(_id))) {
         await release();
-        return false;
+        return _id;
       }
       taken.push(_id);
     } catch (e) {
@@ -183,7 +198,7 @@ async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt:
       throw e;
     }
   }
-  return true;
+  return null;
 }
 
 /** Hours among `hours` live-locked by another booking. */
@@ -220,10 +235,12 @@ async function createWithLocks(
   const id = new ObjectId().toHexString();
   const hours = sortedHours(slot.hours);
   const ids = hours.map((h) => lockId(slot.station, slot.date, h));
-  if (!(await acquireLocks(db, id, ids, expiresAt, now))) {
-    const taken = await takenHours(db, id, slot.station, slot.date, hours, now);
-    // A lock can be released between the failure and the read; report the first hour then.
-    return { ok: false, reason: "taken", hours: taken.length ? taken : [hours[0]] };
+  const conflict = await acquireLocks(db, id, ids, expiresAt, now);
+  if (conflict !== null) {
+    // The hour that failed, plus any other requested hour live-locked by someone else.
+    const failed = hours[ids.indexOf(conflict)];
+    const others = await takenHours(db, id, slot.station, slot.date, hours, now);
+    return { ok: false, reason: "taken", hours: sortedHours([...new Set([failed, ...others])]) };
   }
   try {
     const doc = await insertBooking(db, () => ({ _id: id, ref: newRef(), token: newToken(), ...build(id, hours) }));
@@ -339,7 +356,7 @@ export async function confirmBooking(
   const flags = withFlags(doc.flags, refSource === "typed" && "typed-ref", late && "late-payment");
   const ids = doc.hours.map((h) => lockId(doc.station, doc.date, h));
 
-  if (!(await acquireLocks(db, id, ids, null, now))) {
+  if ((await acquireLocks(db, id, ids, null, now)) !== null) {
     // Paid after the hold lapsed, and the hours are someone else's now: the owner refunds. The ref is kept,
     // so it stays used and the owner's email can show it.
     await locksCol(db).deleteMany({ bookingId: id });
@@ -506,20 +523,28 @@ export async function markEmail(db: Db, id: string, kind: EmailKind, state: "sen
 
 /**
  * Retention: 180 days after a booking's slot, its customer details become "removed" and its transaction ID
- * is dropped (the hash stays, so the ID stays used). Returns the screenshot paths for the caller to delete.
+ * is dropped (the hash stays, so the ID stays used). Returns every booking past retention that still has a
+ * screenshot, including ones purged on an earlier run whose delete failed: the caller deletes each blob and
+ * then calls markScreenshotDeleted, so a failed delete is retried on the next run.
  */
-export async function purgeOld(db: Db, now: number): Promise<{ purged: number; screenshotPaths: string[] }> {
+export async function purgeOld(
+  db: Db,
+  now: number,
+): Promise<{ purged: number; screenshots: { id: string; path: string }[] }> {
   const col = bookingsCol(db);
-  const old = await col
-    .find({ startsAt: { $lt: new Date(now - RETENTION) }, name: { $ne: REMOVED } }, { projection: { _id: 1, screenshotPath: 1 } })
-    .toArray();
-  if (old.length === 0) return { purged: 0, screenshotPaths: [] };
+  const cutoff = new Date(now - RETENTION);
   const r = await col.updateMany(
-    { _id: { $in: old.map((d) => d._id) } },
-    { $set: { name: REMOVED, phone: REMOVED, email: REMOVED, screenshotPath: null }, $unset: { upiRef: "", ocrRefHash: "" } },
+    { startsAt: { $lt: cutoff }, name: { $ne: REMOVED } },
+    { $set: { name: REMOVED, phone: REMOVED, email: REMOVED }, $unset: { upiRef: "", ocrRefHash: "" } },
   );
-  return {
-    purged: r.modifiedCount,
-    screenshotPaths: old.map((d) => d.screenshotPath).filter((p): p is string => typeof p === "string"),
-  };
+  const withShots = await col
+    .find({ startsAt: { $lt: cutoff }, screenshotPath: { $type: "string" } }, { projection: { _id: 1, screenshotPath: 1 } })
+    .sort({ startsAt: 1 })
+    .toArray();
+  return { purged: r.modifiedCount, screenshots: withShots.map((d) => ({ id: d._id, path: d.screenshotPath as string })) };
+}
+
+/** Call after the screenshot's blob is deleted. */
+export async function markScreenshotDeleted(db: Db, id: string): Promise<void> {
+  await bookingsCol(db).updateOne({ _id: id }, { $set: { screenshotPath: null } });
 }

@@ -5,7 +5,7 @@ import { seedDatabase } from "../../scripts/seed";
 import { resetEncryptionKeys } from "../../src/server/crypto/field-encryption";
 import {
   adminAddBooking, attachScreenshot, availability, confirmBooking, dueEmails, expireHolds, getById, getByToken,
-  holdBooking, listDay, markEmail, purgeOld, reverseBooking, type Customer,
+  holdBooking, listDay, lockTestHooks, markEmail, markScreenshotDeleted, purgeOld, reverseBooking, type Customer,
 } from "../../src/server/bookings/repository";
 import { hitLimit } from "../../src/server/bookings/rate-limit";
 import { ipKey } from "../../src/server/bookings/crypto";
@@ -119,6 +119,46 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     const byId = Object.fromEntries(ls.map((l) => [l._id, l]));
     expect(byId["ps5-sim:2026-12-16:19"].bookingId).toBe(second.ok && second.id);
     expect(byId["ps5-sim:2026-12-16:19"].expiresAt.getTime()).toBe(later + 10 * MIN);
+  });
+
+  /** Deletes the given lock once, between the duplicate insert and the takeover (as expireHolds or a reverse could). */
+  async function vanishOnce(id: string, run: () => Promise<unknown>) {
+    let fired = 0;
+    lockTestHooks.beforeTakeover = async (lock) => {
+      if (lock !== id || fired++) return;
+      await db.collection("slotLocks").deleteOne({ _id: id as never });
+    };
+    try {
+      return await run();
+    } finally {
+      delete lockTestHooks.beforeTakeover;
+    }
+  }
+
+  it("a lapsed lock deleted mid-takeover is still taken by a new hold", async () => {
+    await heldId({ hours: [18] });
+    const r = (await vanishOnce("ps5-sim:2026-12-16:18", () => hold({ hours: [18, 19], ipKey: "ip-b" }, NOW + 11 * MIN))) as Awaited<ReturnType<typeof hold>>;
+    expect(r.ok).toBe(true);
+    const ls = await locks();
+    expect(ls.map((l) => l._id).sort()).toEqual(["ps5-sim:2026-12-16:18", "ps5-sim:2026-12-16:19"]);
+    expect(ls.every((l) => l.bookingId === (r.ok && r.id))).toBe(true);
+  });
+
+  it("a late confirm whose own lapsed lock is deleted mid-takeover still confirms", async () => {
+    const id = await heldId({ hours: [18, 19] });
+    await attachScreenshot(db, id, "screens/r.webp", { ref: REF1, amountSeen: true });
+    const c = await vanishOnce("ps5-sim:2026-12-16:18", () => confirmBooking(db, id, REF1, "ocr", NOW + 12 * MIN));
+    expect(c).toMatchObject({ ok: true });
+    const v = (await getById(db, id))!;
+    expect([v.status, v.flags]).toEqual(["confirmed", ["late-payment"]]);
+    expect((await locks()).every((l) => l.bookingId === id && !("expiresAt" in l))).toBe(true);
+    expect(await locks()).toHaveLength(2);
+  });
+
+  it("taken reports the hour that conflicts, not the first requested", async () => {
+    await heldId({ hours: [20] });
+    expect(await hold({ hours: [18, 19, 20], ipKey: "ip-b" })).toEqual({ ok: false, reason: "taken", hours: [20] });
+    expect(await locks()).toHaveLength(1);
   });
 
   it("a 6th live hold from one ipKey gives too-many-holds; expired holds do not count", async () => {
@@ -333,18 +373,24 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     const old = await confirmedId({ date: "2026-06-01", hours: [18] }, REF1, Date.parse("2026-05-31T10:00:00+05:30"));
     const recent = await confirmedId({ date: DATE, hours: [18], ipKey: "ip-b" }, REF2);
     const now = Date.parse("2026-12-15T10:00:00+05:30");
-    expect(await purgeOld(db, now)).toEqual({ purged: 1, screenshotPaths: [`screens/${old}.webp`] });
+    const shot = { id: old, path: `screens/${old}.webp` };
+    expect(await purgeOld(db, now)).toEqual({ purged: 1, screenshots: [shot] });
     const raw = (await db.collection("bookings").findOne({ _id: old as never }))!;
     expect([raw.name, raw.phone, raw.email]).toEqual(["removed", "removed", "removed"]);
     expect(raw.upiRef).toBeUndefined();
     expect(raw.upiRefHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(raw.screenshotPath).toBeNull();
+    // The path stays until the caller has deleted the blob.
+    expect(raw.screenshotPath).toBe(shot.path);
     const v = (await getById(db, old))!;
     expect(v.customer).toEqual({ name: "removed", phone: "removed", email: "removed" });
     expect(v.upiRef).toBeNull();
     expect((await getById(db, recent))!.customer).toEqual(CUSTOMER);
-    // Idempotent.
-    expect(await purgeOld(db, now)).toEqual({ purged: 0, screenshotPaths: [] });
+    // A failed blob delete is retried: the next run returns the screenshot again, without re-purging.
+    expect(await purgeOld(db, now)).toEqual({ purged: 0, screenshots: [shot] });
+    await markScreenshotDeleted(db, old);
+    expect((await db.collection("bookings").findOne({ _id: old as never }))!.screenshotPath).toBeNull();
+    expect(await purgeOld(db, now)).toEqual({ purged: 0, screenshots: [] });
+    expect((await getById(db, recent))!.screenshotPath).toBe(`screens/${recent}.webp`);
   });
 
   it("hitLimit counts a fixed window per key", async () => {
