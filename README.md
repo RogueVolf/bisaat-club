@@ -2,7 +2,9 @@
 
 Website for Bisaat Club, a games and reading space in Frazer Town, Bengaluru. The homepage is a phone-first, first-person walk-through of the room (WebGL) with a bottom sheet for each zone, a countdown to opening day (replaced by an "open" label and the hours once the club opens), and a booking button. Seven public pages at `/whats-here`, `/sim-racing`, `/third-space`, `/prices`, `/library`, `/events` and `/visit` carry the text and structured data that search engines and people reading on a phone need; a menu button in the header and a "More about ..." link on each zone card lead to them. The site also serves `sitemap.xml`, `robots.txt` and an Open Graph image per page. Content (zones, prices, hours, links, page text, events) is stored in MongoDB and falls back to bundled data if the database is unavailable.
 
-One Next.js 16 app (App Router) serves the site and a read-only content API. Production runs on Vercel with MongoDB Atlas; locally it runs against MongoDB in Docker.
+Online slot booking (phase 3) lets a visitor pick a station, a day and 1 to 4 back-to-back hours, pay by UPI QR, upload the payment screenshot and enter the 12-digit transaction ID, and get a confirmation page and email. A passkey-protected owner page at `/admin` lists, adds and reverses bookings. It stays off ("Online booking isn't open yet", plus the WhatsApp button) until the owner checklist below is done.
+
+One Next.js 16 app (App Router) serves the site, the content API and the booking API. Production runs on Vercel with MongoDB Atlas; locally it runs against MongoDB in Docker.
 
 ## Prerequisites
 
@@ -36,7 +38,13 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `MONGODB_URI_READ` | Read-only connection string (user `bisaat_ro`), used by the site |
 | `MONGODB_URI_WRITE` | Read-write connection string (user `bisaat_rw`), used only by `npm run seed` |
 | `MONGODB_DB` | Database name (`bisaat`) |
-| `DATA_ENCRYPTION_KEY` | Server key that encrypts personal data before it is stored (`npm run key:generate`). Not used by any phase 1 feature yet; required once bookings exist. Back it up: without it encrypted data cannot be recovered |
+| `DATA_ENCRYPTION_KEY` | Server key that encrypts personal data before it is stored (`npm run key:generate`). Encrypts customer name, phone, email and transaction ID, and keys the hashes used for duplicate-ID detection and per-IP limits. Required for booking. Back it up: without it encrypted data cannot be recovered |
+| `MONGODB_URI_BOOKINGS` | Read-write connection string for the bookings user `bisaat_app` (`bookings`, `slotLocks`, `rateLimits`). Unset: online booking is off |
+| `ADMIN_PASSKEY` | Owner passkey for `/admin`, at least 16 characters. Unset or shorter: `/admin` answers 403 |
+| `ADMIN_SESSION_SECRET` | Signs the admin session cookie, at least 16 characters (`npm run key:generate`) |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `OWNER_EMAIL` | Gmail account and app password that send booking emails, and the address that gets the owner's copy |
+| `CRON_SECRET` | Secret for `/api/jobs/tick`, sent as `Authorization: Bearer <CRON_SECRET>` by the scheduled job |
+| `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob token for payment screenshots. Vercel sets it when a Blob store is connected |
 | `DATA_ENCRYPTION_KEY_PREVIOUS` | Only during a key rotation: the old key, for decrypting values not yet re-encrypted |
 | `RATE_LIMIT_PER_MINUTE` | API requests per minute per IP before 429 (default 60) |
 | `SITE_URL` | Public base URL, used for metadata, Open Graph and structured data. Set it in production to the canonical domain. If unset on Vercel production, the project's production domain (`VERCEL_PROJECT_PRODUCTION_URL`, chosen by Vercel) is used, which may be a host that redirects. Previews use their own host |
@@ -59,7 +67,7 @@ The users are only created on a fresh Docker volume. For an existing volume, see
 | `npm run measure:load [url]` | Median ttfb/fcp/lcp/dcl/load on `/` and `/visit`, throttled phone and laptop profiles (default `http://localhost:3200`) |
 | `npm run measure:iphone` | Frame-time and load measurements for iPhone-class devices |
 | `npm run seed` | Seed MongoDB (see below) |
-| `npm run key:generate` | Print a new `DATA_ENCRYPTION_KEY` |
+| `npm run key:generate` | Print a new random 32-byte base64 value: use it for `DATA_ENCRYPTION_KEY`, `ADMIN_SESSION_SECRET` or `CRON_SECRET` |
 
 First e2e run: `npx playwright install webkit chromium`.
 
@@ -146,10 +154,14 @@ src/components/     server-rendered Header, Sheet, Stage, PageShell, Footer, Men
 src/components/blocks/  page blocks: prose, price table, hours and address, house rules, zone list, event list, FAQ
 src/content/        zod schema, bundled seed, key guard, formatting, structured data
 src/server/         server-only: db client, TLS policy, validators, content repository, rate limit, headers
-src/proxy.ts        middleware: /admin deny, API method and rate limits, CSP and headers
+src/server/bookings/  booking rules, repository, emails, screenshots, OCR, scheduled tick
+src/server/admin/   admin session and passkey check
+src/app/api/        content, book/*, admin/* and jobs/tick routes
+src/app/book/, src/app/admin/  the booking flow and the owner page
+src/proxy.ts        middleware: /admin deny, API write allowlist and rate limits, CSP and headers
 src/scene/          RoomRenderer interface (types.ts) and the procedural WebGL implementation
 src/walkthrough/    camera controller, hotspots, deep links, math (depend only on RoomRenderer)
-scripts/            seed, icon generation, iPhone measurement, key generation
+scripts/            seed, icon generation, iPhone measurement, key generation, payment test fixtures
 docker/             MongoDB init script (users and roles)
 tests/              unit, integration and e2e
 docs/security.md    protection policies as implemented
@@ -170,6 +182,31 @@ After changing the room or the zones' camera poses (in `src/content/seed.ts` or 
 - **Google Maps pin and Business Profile link.** Send the exact map pin (latitude and longitude, stored as `geo`) and the link to the Google Business Profile (`businessProfileUrl`) once they exist. Until then the structured data leaves out `geo` and the Business Profile link, and the map link uses `mapsUrl`.
 - **Live database.** The live Atlas database needs `npm run seed -- --if-empty` with the read-write user (`bisaat_rw`) to get the new collections, validators and fields. Its password was discarded and must be reset in Atlas first. Until then the live site serves the bundled content, which is identical to the seed.
 - **Vector logo.** The brand kit is PNG only (`brand/`). The header still uses the logo extracted from the visiting card (`brand/logo-source.png`, built into `public/brand/logo.webp` by `scripts/make-icons.ts`); an SVG would sharpen it on high-density screens.
+
+## Online booking: owner checklist
+
+Do these once, in order. Until they are all done the site works as before and `/book` shows "Online booking isn't open yet". Nothing here is a secret to commit: values go into Vercel (Project, Settings, Environment Variables), never into the repository. Mark them Sensitive.
+
+1. **MongoDB Atlas: the booking user.** In Database Access, create a custom role with `readWrite` on the `bookings`, `slotLocks` and `rateLimits` collections of database `bisaat`. If Atlas does not let you make a custom role, use the built-in `readWrite` role on `bisaat` instead (it works, it is just broader). Create the user `bisaat_app` with a long random password and that role, then put its `mongodb+srv://` connection string in Vercel as `MONGODB_URI_BOOKINGS`.
+2. **Create the collections.** From your computer, with the existing `bisaat_rw` URI: `MONGODB_URI_WRITE='<rw srv uri>' MONGODB_DB=bisaat npm run seed -- --if-empty`. This creates the booking collections and indexes and fills in the new booking settings. Run it again after any pull that changes the database.
+3. **Vercel Blob.** In the Vercel project: Storage, create a Blob store (private), and connect it to the project. Vercel then sets `BLOB_READ_WRITE_TOKEN` itself.
+4. **Gmail.** On the Gmail account that will send the emails, turn on 2-Step Verification, then create an app password (Google Account, Security, App passwords). In Vercel set `GMAIL_USER` (that address), `GMAIL_APP_PASSWORD` and `OWNER_EMAIL` (where your copy of each booking goes; it can be the same address).
+5. **Owner sign-in.** Set `ADMIN_PASSKEY` (your own passphrase, at least 16 characters) and `ADMIN_SESSION_SECRET` (run `npm run key:generate` and paste the output; at least 16 characters). Make sure `DATA_ENCRYPTION_KEY` is also set (see the table above) and backed up.
+6. **Scheduled job.** Set `CRON_SECRET` (run `npm run key:generate`). At cron-job.org create a job that runs every 5 minutes: `GET https://bisaat-club.vercel.app/api/jobs/tick` with the header `Authorization: Bearer <CRON_SECRET>`. The job releases expired holds, sends reminders and retries failed emails, and deletes old customer data.
+7. **UPI QR.** Save the club's UPI QR image as `public/pay/upi-qr.png` and **commit it**, then redeploy: the file is read from the deployed build, so a file that is not committed and deployed does not count. Optionally set `upiId` and `upiName` on the `settings` document in Atlas (formats in `src/content/schema.ts`) to show them beside the QR.
+8. **Clean up.** Remove `BOOKING_CONFIRMED_SLUG` from Vercel if it is still there; it is no longer used.
+
+After the first deploy with everything set, open `/book` on the live site and confirm it shows the booking page and not "isn't open yet". It stays "isn't open yet" until all of these are true, checked on every request: `MONGODB_URI_BOOKINGS` is set; `DATA_ENCRYPTION_KEY` is a valid 32-byte key; `BLOB_READ_WRITE_TOKEN` is set; `GMAIL_USER` and `GMAIL_APP_PASSWORD` are set; and `public/pay/upi-qr.png` is in the deployed build. If it is still closed, one of those is missing. (`OWNER_EMAIL` and `CRON_SECRET` are not part of the check, but without them owner emails and the scheduled job fail, so set them.) Then sign in at `/admin` and make a test booking.
+
+Things to know:
+
+- **Canonical origin only.** The site's write routes accept only requests whose `Origin` is the site's own address (`SITE_URL`, or the production URL when unset). If a custom domain is added later, set `SITE_URL` to it and redirect every other hostname to it, or booking from the other hostname is refused.
+- **Signing out.** Logging out only clears the cookie in that browser. To sign out everywhere (for example a lost phone), change `ADMIN_SESSION_SECRET` and redeploy; to change the passkey, change `ADMIN_PASSKEY`.
+- **Admin notes are not encrypted.** Do not put customer contact details in an admin booking's note or in a reverse reason: unlike name, phone, email and transaction ID, they are stored as plain text.
+- **Booking lengths.** Online bookings are 1 to 4 hours. Owner-added bookings can be up to 12 hours; to close a whole day, add one named "Blocked: ..." (for example "Blocked: private event").
+- **Rotating `DATA_ENCRYPTION_KEY`.** Follow the rotation note in `docs/security.md`. Besides re-encrypting stored values, it changes every keyed hash derived from the key, and those are not recomputed: duplicate transaction-ID detection no longer recognises IDs from bookings made before the rotation (the same ID could be used again), and per-IP hold counts for holds made before it restart from zero.
+- **The transaction ID check cannot prove payment.** The site checks that the ID is 12 digits, not used before, and (when it can read the screenshot) matches it. It does not talk to any bank. Match the IDs in your UPI app before relying on a booking; reverse any that did not arrive.
+- **Retention.** The 5-minute job deletes a booking's customer details (name, phone, email, transaction ID) and its screenshot 180 days after the slot. The booking row itself, and a hash that keeps the transaction ID "used", stay.
 
 ## Off-site checklist for the owner
 

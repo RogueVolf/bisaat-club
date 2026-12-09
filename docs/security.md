@@ -1,17 +1,17 @@
 # Security notes
 
-How the site is protected, as implemented. Phase 1 has no accounts, no payments and no public write path.
+How the site is protected, as implemented. Phase 1 had no accounts, no payments and no public write path. Phase 3 (online booking) adds a small, allowlisted set of write routes, a single-owner admin sign-in, and encrypted customer data; no payment is processed by the site (the customer pays by UPI outside it). Sections below cover each.
 
 ## Dependency audit
 
-Run on 2026-11-27 against `package-lock.json`.
+Run on 2026-12-09 against `package-lock.json`.
 
 | Command | Before | After |
 | --- | --- | --- |
-| `npm audit --omit=dev` | found 0 vulnerabilities | unchanged (no change needed) |
-| `npm audit` | found 0 vulnerabilities | unchanged (no change needed) |
+| `npm audit --omit=dev` | 1 critical (cross-spawn 7.0.6) | found 0 vulnerabilities |
+| `npm audit` | 1 critical (cross-spawn), 1 low (minimatch 11.0.9, dev tooling) | found 0 vulnerabilities |
 
-No upgrades were required, so none were made. Nothing is left unresolved. Re-run both commands before each release; fix high or critical findings with `npm audit fix` (never `--force` without review).
+`npm ls cross-spawn` showed it pulled in by `@vercel/blob` (through `@vercel/oidc`, `@vercel/cli-exec`, `execa`) and by `eslint`. The three advisories are all Windows-only command or argument injection (batch files, quoting), so they are not reachable on Vercel's Linux functions; the production path is `@vercel/blob`, used for payment screenshots. A plain `npm audit fix` resolved both findings with patch and minor bumps only (cross-spawn 7.1.2, minimatch 11.0.12; lockfile only, no `--force`, no major changes) and the unit tests passed afterwards. Nothing is left unresolved. Re-run both commands before each release; fix high or critical findings with `npm audit fix` (never `--force` without review).
 
 ## Database users
 
@@ -22,7 +22,13 @@ Two users on database `bisaat`, created by `docker/mongo-init/01-users.js` (runs
 | `bisaat_ro` | `read` on `bisaat` | The running site (`MONGODB_URI_READ`) |
 | `bisaat_rw` | `readWrite` on `bisaat` plus custom role `bisaatSchemaMaintainer` (`collMod`, `createCollection`, `createIndex`, scoped to `bisaat`) | Seed script only (`MONGODB_URI_WRITE`) |
 
-The site process never holds write credentials. The extra role lets the seed script create collections and apply validators without broader rights.
+A third user, `bisaat_app`, is used by the booking routes (`MONGODB_URI_BOOKINGS`): a custom role with `readWrite` on only the `bookings`, `slotLocks` and `rateLimits` collections of `bisaat`. If the cluster does not allow custom roles, the built-in `readWrite` on `bisaat` is the fallback (broader: it could also write the content collections). It cannot create collections or indexes; the seed script (`bisaat_rw`) does that.
+
+| User | Roles | Used by |
+| --- | --- | --- |
+| `bisaat_app` | custom role `readWrite` on `bookings`, `slotLocks`, `rateLimits` (fallback: built-in `readWrite` on `bisaat`) | Booking and admin routes and the scheduled job (`MONGODB_URI_BOOKINGS`) |
+
+The content paths of the site never hold write credentials: they use only the read-only user. Only the booking routes hold `bisaat_app`, which cannot touch the content collections when it has the custom role. The extra seed role lets the seed script create collections and apply validators without broader rights. Online booking is off when `MONGODB_URI_BOOKINGS` is unset.
 
 ### Existing volumes and managed clusters
 
@@ -77,12 +83,13 @@ Restrict who can reach MongoDB in addition to credentials.
 
 ## Personal data encryption
 
-Atlas encrypts disks and backups by default. On top of that, personal data (bookings, names, phone numbers and payment references, from later phases) is encrypted by the server before it is written and decrypted only on the server: `src/server/crypto/field-encryption.ts`, imported only from server code (`server-only`).
+Atlas encrypts disks and backups by default. On top of that, personal data (booking customers' names, phone numbers, emails and UPI transaction IDs) is encrypted by the server before it is written and decrypted only on the server: `src/server/crypto/field-encryption.ts`, imported only from server code (`server-only`).
 
 - AES-256-GCM, a random 96-bit IV per value, authenticated: a modified value fails to decrypt instead of returning garbage. Each value is bound to a caller-supplied context such as `bookings.phone:<id>`, so a value copied into another field or record also fails.
 - Key: `DATA_ENCRYPTION_KEY`, 32 random bytes in base64 (`npm run key:generate`), set as a sensitive Vercel env var. It never goes into MongoDB, the client bundle or logs; error messages never contain it. Keep a copy in the owner's password manager: if the key is lost, encrypted data cannot be recovered.
-- Rotation: set the new key as `DATA_ENCRYPTION_KEY` and the old one as `DATA_ENCRYPTION_KEY_PREVIOUS`, re-encrypt existing values (each token records which key made it), then remove the old key.
+- Rotation: set the new key as `DATA_ENCRYPTION_KEY` and the old one as `DATA_ENCRYPTION_KEY_PREVIOUS`, re-encrypt existing values (each token records which key made it), then remove the old key. The HMAC keys below are derived from the current `DATA_ENCRYPTION_KEY` only, so a rotation also changes every stored hash and they are not recomputed: the unique UPI-reference hash and the OCR-reference hash of earlier bookings no longer match (a transaction ID from before the rotation is no longer caught as a duplicate), and the hashed IP kept on earlier holds no longer matches, so per-IP live-hold counts for them restart (holds last 10 minutes), and any hold in progress loses its cookie proof. Recompute them as part of a rotation if that matters.
 - Not encrypted with this key: the public site content (zones, prices, settings). It is public on the website anyway, and the owner edits it directly in Atlas until the admin area exists (owner decision). It is still covered by Atlas's at-rest encryption.
+- Booking fields: `name`, `phone`, `email` and the transaction ID are encrypted with context `bookings.<field>:<bookingId>`. The transaction ID's duplicate check uses a separate HMAC-SHA256 (`upiRefHash`, unique index) keyed by HKDF of `DATA_ENCRYPTION_KEY` with info `bookings.upiRef.v1`, so the ID is never stored or compared in plain text. Admin notes and reverse reasons are stored unencrypted: they must not hold contact details. None of the customer data appears in logs, error text or client payloads other than the signed-in admin's.
 - Encrypted fields cannot be searched or validated by MongoDB. When a lookup is needed (for example bookings by phone number), store a keyed hash (HMAC) of the normalised value alongside, rather than the plain value.
 
 ## Content integrity
@@ -93,16 +100,34 @@ Atlas encrypts disks and backups by default. On top of that, personal data (book
 
 ## HTTP surface
 
-- Only `GET /api/content` exists. Any query parameter returns 400 (`invalid_query`), including operator-style keys (`$where`) and dotted keys. The response is zod-validated; success sends `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, errors `no-store`.
+- `GET /api/content` is the public content route. Any query parameter returns 400 (`invalid_query`), including operator-style keys (`$where`) and dotted keys. The response is zod-validated; success sends `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, errors `no-store`.
 - `src/proxy.ts` (Next.js middleware) normalises the path (repeated URL decoding, slash collapsing, `;` matrix parameters, trailing dots and spaces, `..`, case) and then:
-  - `/admin` and `/admin/*` return 403.
-  - Any non-GET/HEAD request to `/api/*` returns 405 with `Allow: GET, HEAD`.
+  - `/admin` and `/admin/*` return 403 unless both `ADMIN_PASSKEY` and `ADMIN_SESSION_SECRET` are set and at least 16 characters.
+  - A non-GET/HEAD request to `/api/*` returns 405 with `Allow: GET, HEAD`, except POST to this allowlist (matched on the normalised path): `/api/book/hold`, `/api/book/<id>/screenshot`, `/api/book/<id>/confirm`, `/api/admin/login`, `/api/admin/logout`, `/api/admin/bookings`, `/api/admin/bookings/<id>/reverse` and `/api/jobs/tick` (`<id>` is a 24-character hex id). Every other path and method stays 405.
   - Undecodable paths return 400.
 - `/robots.txt`, `/sitemap.xml`, the per-page pages (`/<slug>`) and their `opengraph-image` routes are public GET routes. They are outside the API method and rate-limit rules and the `/admin` deny, return only public content, and the sitemap and robots output never include `/admin` or `/api`.
 - Page and event text (`pages` intro, sections and FAQ; `events` title, description and price) is plain text rendered by React, so it is escaped. No HTML or Markdown is interpreted, and no `dangerouslySetInnerHTML` is used for it. The only inline scripts are the JSON-LD blocks and the day/night script, which carry the CSP nonce; JSON-LD is serialised with `<` escaped.
-- There is no authentication and no write endpoint. Content is changed directly in MongoDB by someone with the write credentials.
+- Public site content is still changed directly in MongoDB by someone with the write credentials; the new write routes only touch bookings and rate-limit counters.
+
+### Booking and admin write paths
+
+- Each route validates its input with zod. Every write route except `/api/jobs/tick` requires the request's `Origin` header to equal the site origin exactly (`src/server/http/same-origin.ts`; a missing Origin is rejected), the CSRF defence. The site origin is `SITE_URL`, or the production URL when unset, so a custom domain must be made the only hostname (redirect the rest) or its own writes are refused. `/api/jobs/tick` instead requires `Authorization: Bearer ${CRON_SECRET}`, compared in constant time (503 if `CRON_SECRET` is unset).
+- Hold cookie: a hold sets `bc_hold_<id>` (an HMAC of the booking id, `HttpOnly`, `SameSite=Strict`, `Path=/api/book`, 24 h, `Secure` over HTTPS). The screenshot and confirm routes answer 404 without it, because booking ids are partly predictable and must not work on their own. A confirmation page is reached by an unguessable 128-bit token.
+- Screenshots: the server rejects anything over 4 MB or not a decodable JPEG, PNG or WebP (pixel count capped), strips metadata and re-encodes as WebP (at most 2000 px). The stored file is in a private Vercel Blob (no public URL, `addRandomSuffix: false`); it is only streamed to a signed-in admin by `/api/admin/screenshots/<id>` (`private, no-store`) and attached to the owner's email. It is deleted 180 days after the slot by the scheduled job, which also clears the booking's name, phone, email and transaction ID then. Tesseract OCR runs on the server and its text is never stored or returned. The transaction ID check (12 digits, unique) cannot prove a payment was made.
+- Without a Blob token, or Gmail credentials, a production deployment reports booking unavailable (never a silent drop). The `.data/` file stand-ins for Blob and email are used outside production only; a local production build uses them only when `BOOKINGS_LOCAL_STANDINS=1` (a test-only switch for the e2e servers), and never on Vercel (`VERCEL` or `VERCEL_ENV` set), whatever the variable says.
+
+### Admin session
+
+- `ADMIN_PASSKEY` (at least 16 characters) is compared in constant time (both sides hashed to 32 bytes first). A correct passkey sets cookie `bc_admin` = `v1.<expiresMs>.<HMAC-SHA256>`, signed with `ADMIN_SESSION_SECRET` (at least 16 characters), valid 12 hours, `HttpOnly`, `Path=/`, `Secure` on HTTPS and on Vercel. Nothing is stored server side.
+- `SameSite=Lax`, not Strict, so the "Open admin" link in the owner's email arrives signed in. It adds no cross-site write path: every admin write is a POST that also requires the exact `Origin`, and a Lax cookie is not sent on cross-site POSTs. Admin replies are `private, no-store`.
+- Logging out only clears the cookie in that browser (a copied cookie stays valid until it expires). To sign out everywhere, rotate `ADMIN_SESSION_SECRET`.
+- Passkey guesses are limited to 5 failures a minute per IP, shared between sign-in and the passkey re-entry that reversing a booking requires (the attempt is counted before the check and given back when correct; over the limit the passkey is not checked). If the database is unreachable nobody can sign in.
 
 ### Rate limit
+
+The booking and admin routes also have limits kept in MongoDB (`rateLimits` collection, shared by all function instances, expiring through a TTL index): fixed one-minute windows per client IP, for example 20 holds, 10 screenshots and 20 confirms a minute, plus at most 5 live holds per IP and the passkey limit above. The key is an HMAC of the IP (HKDF-derived from `DATA_ENCRYPTION_KEY`, info `rateLimits.ip.v1`); the raw IP is never stored.
+
+The in-memory limit below applies to `/api/*` generally.
 
 In-memory, fixed one-minute window, applied to `/api/*` only (page routes are not limited). Limit is `RATE_LIMIT_PER_MINUTE` (default 60); over-limit requests get 429 with `Retry-After`. At most 10,000 keys are tracked; the oldest are evicted first.
 
