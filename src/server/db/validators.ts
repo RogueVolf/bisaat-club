@@ -4,6 +4,7 @@ import { PAGE_SLUGS } from "../../content/pages";
 
 export const COLLECTIONS = {
   settings: "settings", zones: "zones", prices: "prices", pages: "pages", events: "events",
+  bookings: "bookings", slotLocks: "slotLocks", rateLimits: "rateLimits",
 } as const;
 
 const str = { bsonType: "string" };
@@ -23,19 +24,21 @@ export const PATTERNS = {
   httpsUrl: "^https://[^\\s/?#\\\\]+(?:[/?#]\\S*)?\\z",
   bookingUrl: "^(?:https://[^\\s/?#\\\\]+(?:[/?#]\\S*)?|/(?![/\\\\])\\S*)\\z",
   zoneId: "^[a-z][a-z0-9]*\\z",
+  upiId: "^[A-Za-z0-9.\\-_]{2,256}@[A-Za-z]{2,64}\\z",
+  isoDate: "^\\d{4}-\\d{2}-\\d{2}\\z",
   eventId: "^[a-z0-9][a-z0-9-]*\\z",
 } as const;
 
 const pat = (pattern: string) => ({ bsonType: "string", pattern });
 const nonEmpty = { bsonType: "string", minLength: 1 };
 
-function strict(properties: Record<string, object>, required: string[]) {
+function strict(properties: Record<string, object>, required: string[], idType: object = str) {
   return {
     $jsonSchema: {
       bsonType: "object",
       required: ["_id", ...required],
       additionalProperties: false,
-      properties: { _id: str, ...properties },
+      properties: { _id: idType, ...properties },
     },
   };
 }
@@ -73,6 +76,21 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       instagram: pat(PATTERNS.instagram),
       bookingUrl: pat(PATTERNS.bookingUrl),
       bookingLabel: nonEmpty,
+      booking: {
+        bsonType: "object",
+        required: ["firstHour", "lastHour", "windowDays", "opensOn", "holdMinutes", "stations"],
+        additionalProperties: false,
+        properties: {
+          firstHour: { ...int, minimum: 0, maximum: 23 },
+          lastHour: { ...int, minimum: 0, maximum: 23 },
+          windowDays: { ...int, minimum: 1, maximum: 60 },
+          opensOn: pat(PATTERNS.isoDate),
+          holdMinutes: { ...int, minimum: 1, maximum: 60 },
+          stations: { bsonType: "array", minItems: 1, items: nonEmpty },
+        },
+      },
+      upiId: pat(PATTERNS.upiId),
+      upiName: nonEmpty,
       mapsUrl: pat(PATTERNS.httpsUrl),
       paymentMethods: { bsonType: "array", minItems: 1, items: nonEmpty },
       houseRules: { bsonType: "array", minItems: 1, items: nonEmpty },
@@ -89,7 +107,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
     },
     [
       "openingAt", "timezone", "hours", "hoursText", "openLabel", "address", "shortAddress",
-      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "mapsUrl", "paymentMethods", "houseRules",
+      "whatsapp", "instagram", "bookingUrl", "bookingLabel", "booking", "mapsUrl", "paymentMethods", "houseRules",
     ],
   ),
   zones: strict(
@@ -162,6 +180,46 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       published: { bsonType: "bool" },
     },
     ["id", "title", "startsAt", "endsAt", "description", "price", "published"],
+  ),
+  bookings: strict(
+    {
+      ref: nonEmpty,
+      token: nonEmpty,
+      station: nonEmpty,
+      date: pat(PATTERNS.isoDate),
+      hours: { bsonType: "array", minItems: 1, maxItems: 4, items: { ...int, minimum: 0, maximum: 23 } },
+      amount: { ...int, minimum: 0 },
+      status: { enum: ["held", "confirmed", "reversed", "expired"] },
+      source: { enum: ["online", "admin"] },
+      // Personal fields are field-encrypted strings (or an object holding ciphertext), so only loosely typed.
+      name: {}, phone: {}, email: {}, upiRef: {},
+      upiRefHash: str,
+      upiRefSource: { enum: ["ocr", "typed"] },
+      screenshotPath: { bsonType: ["string", "null"] },
+      flags: { bsonType: "array", items: str },
+      emails: { bsonType: "object" },
+      createdAt: { bsonType: "date" },
+      holdExpiresAt: { bsonType: ["date", "null"] },
+      confirmedAt: { bsonType: ["date", "null"] },
+      reversedAt: { bsonType: ["date", "null"] },
+      reversedReason: { bsonType: ["string", "null"] },
+    },
+    ["ref", "token", "station", "date", "hours", "amount", "status", "source", "createdAt"],
+    { bsonType: ["string", "objectId"] },
+  ),
+  slotLocks: strict(
+    {
+      bookingId: str,
+      expiresAt: { bsonType: ["date", "null"] },
+    },
+    ["bookingId"],
+  ),
+  rateLimits: strict(
+    {
+      count: int,
+      expiresAt: { bsonType: "date" },
+    },
+    ["expiresAt"],
   ),
 };
 

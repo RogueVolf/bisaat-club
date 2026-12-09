@@ -14,6 +14,19 @@ const bookingUrl = z.union([
   z.string().regex(/^\/(?![\/\\])\S*$/, "must be an https URL or a site path"),
 ]);
 
+const upiId = z.string().regex(/^[A-Za-z0-9.\-_]{2,256}@[A-Za-z]{2,64}$/);
+
+export const BookingSettingsSchema = z
+  .object({
+    firstHour: z.number().int().min(0).max(23),
+    lastHour: z.number().int().min(0).max(23),
+    windowDays: z.number().int().min(1).max(60),
+    opensOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    holdMinutes: z.number().int().min(1).max(60),
+    stations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
 export const SettingsSchema = z
   .object({
     openingAt: z.iso.datetime({ offset: true }),
@@ -41,6 +54,9 @@ export const SettingsSchema = z
     instagram: z.string().regex(/^[A-Za-z0-9._]+$/),
     bookingUrl,
     bookingLabel: z.string().min(1),
+    booking: BookingSettingsSchema,
+    upiId: upiId.optional(),
+    upiName: z.string().min(1).optional(),
     mapsUrl: httpsUrl,
     paymentMethods: z.array(z.string().min(1)).min(1),
     houseRules: z.array(z.string().min(1)).min(1),

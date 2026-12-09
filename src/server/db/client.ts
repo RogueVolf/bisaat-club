@@ -6,8 +6,10 @@ import { assertTlsPolicy } from "./tls";
 
 export { assertTlsPolicy };
 
-type Role = "read" | "write";
-const ENV: Record<Role, string> = { read: "MONGODB_URI_READ", write: "MONGODB_URI_WRITE" };
+type Role = "read" | "write" | "bookings";
+const ENV: Record<Role, string> = {
+  read: "MONGODB_URI_READ", write: "MONGODB_URI_WRITE", bookings: "MONGODB_URI_BOOKINGS",
+};
 
 const g = globalThis as unknown as { __bisaatMongo?: Partial<Record<Role, Promise<MongoClient>>> };
 
@@ -43,4 +45,13 @@ export async function getReadDb(): Promise<Db> {
 
 export async function getWriteDb(): Promise<Db> {
   return (await connect("write")).db(dbName());
+}
+
+export async function getBookingsDb(): Promise<Db> {
+  return (await connect("bookings")).db(dbName());
+}
+
+/** Online booking needs its own database user. (The QR-file half of the off switch lives with the pages.) */
+export function bookingsConfigured(): boolean {
+  return Boolean(process.env.MONGODB_URI_BOOKINGS);
 }

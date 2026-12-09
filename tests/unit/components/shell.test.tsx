@@ -16,10 +16,9 @@ describe("page shell", () => {
   it("renders book and find from settings", () => {
     const h = html();
     const book = tag(h, "book");
-    expect(book).toContain('href="https://wa.me/919945205694"');
-    expect(book).toContain("Book on WhatsApp");
-    expect(book).toContain('target="_blank"');
-    expect(book).toContain('rel="noopener"');
+    expect(book).toContain('href="/book"');
+    expect(book).toContain("Book a slot");
+    expect(book).not.toContain("target=");
     const find = tag(h, "find");
     expect(find).toContain("Find us · 5th Floor, Gold Mani Business Centre");
     expect(find).toContain(`href="${SEED.settings.mapsUrl.replace(/&/g, "&amp;")}"`);

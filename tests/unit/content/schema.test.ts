@@ -52,8 +52,8 @@ describe("SEED", () => {
   it("settings", () => {
     const s = SEED.settings;
     expect(s.openingAt).toBe("2026-12-12T09:00:00+05:30");
-    expect(s.bookingUrl).toBe("https://wa.me/919945205694");
-    expect(s.bookingLabel).toBe("Book on WhatsApp");
+    expect(s.bookingUrl).toBe("/book");
+    expect(s.bookingLabel).toBe("Book a slot");
     expect(s.whatsapp).toBe("+919945205694");
     expect(s.instagram).toBe("bisaatclub");
     expect(s.hours.opens).toBe("09:00");

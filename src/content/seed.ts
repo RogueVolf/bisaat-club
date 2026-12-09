@@ -24,8 +24,12 @@ export const SEED: SiteContent = {
     shortAddress: "5th Floor, Gold Mani Business Centre",
     whatsapp: "+919945205694",
     instagram: "bisaatclub",
-    bookingUrl: "https://wa.me/919945205694",
-    bookingLabel: "Book on WhatsApp",
+    bookingUrl: "/book",
+    bookingLabel: "Book a slot",
+    booking: {
+      firstHour: 11, lastHour: 22, windowDays: 14, opensOn: "2026-12-12", holdMinutes: 10,
+      stations: ["ps5-couch", "ps5-sim", "xbox-sim"],
+    },
     mapsUrl:
       "https://www.google.com/maps/search/?api=1&query=Gold+Mani+Business+Centre+Coles+Road+Frazer+Town+Bangalore",
     paymentMethods: ["Cash", "UPI"],

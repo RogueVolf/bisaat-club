@@ -28,3 +28,6 @@ npm-debug.log*
 next-env.d.ts
 AGENTS.md
 .vercel
+
+# local data
+.data/

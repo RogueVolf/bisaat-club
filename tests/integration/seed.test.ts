@@ -154,6 +154,61 @@ describe.skipIf(!uri)("seed (integration)", () => {
     }
   });
 
+  it("creates the booking collections with their indexes, and slot locks are unique", async () => {
+    const db = client.db(`${dbName}_bk`);
+    try {
+      await seedDatabase(db, { ifEmpty: false });
+      const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name);
+      expect(names).toEqual(expect.arrayContaining(["bookings", "slotLocks", "rateLimits"]));
+      const idx = async (c: string) => await db.collection(c).indexes();
+      const bookings = await idx("bookings");
+      for (const key of ["ref", "token", "upiRefHash"]) {
+        const i = bookings.find((x) => x.name === `${key}_1`);
+        expect(i?.unique, key).toBe(true);
+      }
+      expect(bookings.find((x) => x.name === "upiRefHash_1")?.partialFilterExpression).toBeDefined();
+      expect(bookings.some((x) => x.name === "date_1_station_1")).toBe(true);
+      expect(bookings.some((x) => x.name === "status_1_holdExpiresAt_1")).toBe(true);
+      expect((await idx("rateLimits")).find((x) => x.name === "expiresAt_1")?.expireAfterSeconds).toBe(0);
+
+      const locks = db.collection("slotLocks");
+      await locks.insertOne({ _id: "ps5-sim:2026-12-12:18", bookingId: "b1" } as never);
+      await expect(locks.insertOne({ _id: "ps5-sim:2026-12-12:18", bookingId: "b2" } as never)).rejects.toMatchObject({ code: 11000 });
+      await expect(locks.insertOne({ _id: "x", bookingId: "b", extra: 1 } as never)).rejects.toMatchObject({ code: 121 });
+    } finally {
+      await db.dropDatabase();
+    }
+  });
+
+  it("backfills booking settings and moves the button only from the old WhatsApp values", async () => {
+    const db = client.db(`${dbName}_bf`);
+    const WA = { bookingUrl: "https://wa.me/919945205694", bookingLabel: "Book on WhatsApp" };
+    try {
+      await seedDatabase(db, { ifEmpty: false });
+      const settings = db.collection("settings");
+      const site = () => settings.findOne({ _id: "site" as never });
+      const old = async (extra: Record<string, unknown>) => {
+        const { booking: _b, ...rest } = SEED.settings;
+        void _b;
+        await db.command({ collMod: "settings", validator: {}, validationLevel: "off" });
+        await settings.replaceOne({ _id: "site" as never }, { _id: "site", ...rest, ...WA, ...extra } as never);
+      };
+
+      await old({});
+      await seedDatabase(db, { ifEmpty: true });
+      expect((await site())?.booking).toEqual(SEED.settings.booking);
+      expect((await site())?.bookingUrl).toBe("/book");
+      expect((await site())?.bookingLabel).toBe("Book a slot");
+
+      await old({ bookingLabel: "Chat to book" });
+      await seedDatabase(db, { ifEmpty: true });
+      expect((await site())?.bookingUrl).toBe(WA.bookingUrl);
+      expect((await site())?.bookingLabel).toBe("Chat to book");
+    } finally {
+      await db.dropDatabase();
+    }
+  });
+
   it("rejects documents with extra fields (code 121)", async () => {
     const db = client.db(dbName);
     await expect(db.collection("zones").insertOne({ _id: "x", bogus: 1 } as never)).rejects.toMatchObject({ code: 121 });

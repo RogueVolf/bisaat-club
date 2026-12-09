@@ -13,7 +13,11 @@ export function Sheet({ zone, settings }: { zone: Zone; settings: Settings }) {
       </div>
       <div id="actions">
         <button id="next">Next room</button>
-        <a id="book" target="_blank" rel="noopener" href={settings.bookingUrl}>
+        <a
+          id="book"
+          href={settings.bookingUrl}
+          {...(settings.bookingUrl.startsWith("https://") ? { target: "_blank", rel: "noopener" } : {})}
+        >
           {settings.bookingLabel}
         </a>
       </div>

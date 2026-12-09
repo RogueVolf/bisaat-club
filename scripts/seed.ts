@@ -3,6 +3,12 @@ import { MongoClient, type Db } from "mongodb";
 import { SEED } from "../src/content/seed";
 import { COLLECTIONS, VALIDATION_OPTIONS, VALIDATORS } from "../src/server/db/validators";
 
+const WA_URL = "https://wa.me/919945205694";
+const WA_LABEL = "Book on WhatsApp";
+
+/** Collections that start empty: created with their validator, never filled by the seed. */
+type EmptyCollection = "bookings" | "slotLocks" | "rateLimits";
+
 export type SeedCounts = { settings: number; zones: number; prices: number; pages: number; events: number };
 
 /**
@@ -16,6 +22,7 @@ const SETTINGS_BACKFILL: Record<string, unknown> = {
   "address.landmark": SEED.settings.address.landmark,
   paymentMethods: SEED.settings.paymentMethods,
   houseRules: SEED.settings.houseRules,
+  booking: SEED.settings.booking,
 };
 
 /** Zone poses as shipped in phase 1. A zone still holding exactly these gets the current seed pose. */
@@ -56,11 +63,40 @@ async function backfillSettings(db: Db) {
   const fill = Object.fromEntries(
     Object.entries(SETTINGS_BACKFILL).map(([field, value]) => [field, { $ifNull: ["$" + field, { $literal: value }] }]),
   );
-  await db.collection(COLLECTIONS.settings).updateOne({ _id: "site" as never }, [{ $set: fill }]);
+  await db.collection(COLLECTIONS.settings).updateOne({ _id: "site" as never }, [
+    { $set: fill },
+    // Only a button still holding both old WhatsApp values moves to /book; any owner edit keeps both.
+    {
+      $set: {
+        bookingUrl: {
+          $cond: [
+            { $and: [{ $eq: ["$bookingUrl", WA_URL] }, { $eq: ["$bookingLabel", WA_LABEL] }] },
+            SEED.settings.bookingUrl, "$bookingUrl",
+          ],
+        },
+        bookingLabel: {
+          $cond: [
+            { $and: [{ $eq: ["$bookingUrl", WA_URL] }, { $eq: ["$bookingLabel", WA_LABEL] }] },
+            SEED.settings.bookingLabel, "$bookingLabel",
+          ],
+        },
+      },
+    },
+  ]);
+}
+
+async function ensureBookingIndexes(db: Db) {
+  const bookings = db.collection(COLLECTIONS.bookings);
+  await bookings.createIndex({ ref: 1 }, { unique: true });
+  await bookings.createIndex({ token: 1 }, { unique: true });
+  await bookings.createIndex({ upiRefHash: 1 }, { unique: true, partialFilterExpression: { upiRefHash: { $exists: true } } });
+  await bookings.createIndex({ date: 1, station: 1 });
+  await bookings.createIndex({ status: 1, holdExpiresAt: 1 });
+  await db.collection(COLLECTIONS.rateLimits).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 }
 
 export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<SeedCounts> {
-  const docs: Record<keyof typeof COLLECTIONS, { _id: string }[]> = {
+  const docs: Record<Exclude<keyof typeof COLLECTIONS, EmptyCollection>, { _id: string }[]> = {
     settings: [{ _id: "site", ...SEED.settings }],
     zones: SEED.zones.map((z) => ({ _id: z.id, ...z })),
     prices: SEED.prices.map((p) => ({ _id: p.id, ...p })),
@@ -80,12 +116,14 @@ export async function seedDatabase(db: Db, opts: { ifEmpty: boolean }): Promise<
     } else {
       await db.createCollection(name, options);
     }
-    for (const doc of docs[key]) {
+    if (!(key in docs)) continue;
+    for (const doc of docs[key as keyof typeof docs]) {
       await db.collection(name).replaceOne({ _id: doc._id as never }, doc, { upsert: true });
     }
   }
 
   await backfillSettings(db);
+  await ensureBookingIndexes(db);
   await backfillZones(db);
   await migrateZonePoses(db);
 
