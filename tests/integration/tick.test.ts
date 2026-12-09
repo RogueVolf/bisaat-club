@@ -101,6 +101,30 @@ describe.skipIf(!uri)("tick (integration)", () => {
     expect(await runTick(NOW + 2 * MIN)).toMatchObject({ sent: 0 });
   });
 
+  it("a tick racing sendBookingEmails sends each email exactly once", async () => {
+    const id = await confirmed();
+    await Promise.all([sendBookingEmails(id, NOW + 2 * MIN), runTick(NOW + 2 * MIN), runTick(NOW + 2 * MIN)]);
+    expect(await files()).toHaveLength(2);
+    const v = (await getById(db, id))!;
+    expect([v.emails.confirmation, v.emails.owner]).toEqual([{ state: "sent", attempts: 1 }, { state: "sent", attempts: 1 }]);
+  });
+
+  it("a fresh claim blocks a tick; a stale claim is retried and counts as an attempt", async () => {
+    const id = await confirmed();
+    const claimed = (at: number) =>
+      db.collection("bookings").updateOne(
+        { _id: id as never },
+        { $set: { "emails.confirmation.state": "sending", "emails.confirmation.claimedAt": new Date(at), "emails.owner.state": "sent" } },
+      );
+    await claimed(NOW + 2 * MIN);
+    expect(await runTick(NOW + 4 * MIN)).toMatchObject({ sent: 0 });
+    expect(await files()).toHaveLength(0);
+    expect(await runTick(NOW + 6 * MIN)).toMatchObject({ sent: 1 });
+    expect((await messages()).map((m) => m.to)).toEqual(["ayesha.k@example.com"]);
+    // 1 lost attempt (the stale claim) + 1 completed send
+    expect((await getById(db, id))!.emails.confirmation).toEqual({ state: "sent", attempts: 2 });
+  });
+
   it("sends the reminder once, 14 minutes before the start", async () => {
     await confirmed();
     await runTick(NOW + 2 * MIN);

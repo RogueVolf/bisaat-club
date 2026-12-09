@@ -52,7 +52,11 @@ const emailStatus = {
   bsonType: "object",
   required: ["state", "attempts"],
   additionalProperties: false,
-  properties: { state: { enum: ["pending", "sent", "failed", "skipped"] }, attempts: { ...int, minimum: 0 } },
+  properties: {
+    state: { enum: ["pending", "sending", "sent", "failed", "skipped"] },
+    attempts: { ...int, minimum: 0 },
+    claimedAt: { bsonType: "date" },
+  },
 };
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

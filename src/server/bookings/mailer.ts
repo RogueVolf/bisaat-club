@@ -31,6 +31,10 @@ function getTransporter(): Transporter {
     host: "smtp.gmail.com",
     port: 465,
     secure: true,
+    // A hung SMTP connection must not stall the scheduled run.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 10_000,
     auth: { user: gmailUser(), pass: gmailPassword() },
   });
   return transporter;

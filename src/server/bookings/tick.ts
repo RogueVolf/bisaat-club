@@ -7,7 +7,7 @@ import { siteUrl } from "@/server/site-url";
 import { confirmationEmail, latePaymentOwnerEmail, ownerEmail, reminderEmail, type EmailContent } from "./emails";
 import { sendMail, type MailMessage } from "./mailer";
 import {
-  dueEmails, expireHolds, getById, getToken, markEmail, markScreenshotDeleted, purgeOld,
+  claimEmail, dueEmails, expireHolds, getById, getToken, markEmail, markScreenshotDeleted, purgeOld,
   type BookingView, type EmailKind,
 } from "./repository";
 import { deleteScreenshot, getScreenshot } from "./screenshots";
@@ -69,9 +69,11 @@ function wanted(b: BookingView, kind: EmailKind): boolean {
   return b.status === "confirmed";
 }
 
-async function sendOne(db: Db, id: string, kind: EmailKind): Promise<"sent" | "failed" | "skipped"> {
+async function sendOne(db: Db, id: string, kind: EmailKind, now: number): Promise<"sent" | "failed" | "skipped"> {
   const b = await getById(db, id);
   if (!b || !wanted(b, kind)) return "skipped";
+  // Only the sender that wins the claim sends: the confirm route and a tick can run at the same moment.
+  if (!(await claimEmail(db, id, kind, now))) return "skipped";
   let state: "sent" | "failed" = "sent";
   try {
     await sendMail(await compose(db, b, kind));
@@ -91,11 +93,11 @@ async function sendOne(db: Db, id: string, kind: EmailKind): Promise<"sent" | "f
  * Sends the confirmation and owner emails for a booking now (the owner email becomes the late-payment refund
  * notice for an expired booking), marking each sent or failed; the tick retries failures. Never throws.
  */
-export async function sendBookingEmails(id: string): Promise<void> {
+export async function sendBookingEmails(id: string, now: number = Date.now()): Promise<void> {
   try {
     const db = await getBookingsDb();
-    await sendOne(db, id, "confirmation");
-    await sendOne(db, id, "owner");
+    await sendOne(db, id, "confirmation", now);
+    await sendOne(db, id, "owner", now);
   } catch {
     console.error("bookings: could not send the booking emails");
   }
@@ -110,7 +112,7 @@ export async function runTick(now: number): Promise<TickResult> {
   let sent = 0;
   let failed = 0;
   for (const { id, kind } of await dueEmails(db, now)) {
-    const r = await sendOne(db, id, kind);
+    const r = await sendOne(db, id, kind, now);
     if (r === "sent") sent++;
     else if (r === "failed") failed++;
   }

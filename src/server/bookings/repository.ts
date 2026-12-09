@@ -23,8 +23,8 @@ export type Customer = { name: string; phone: string; email: string };
 export type BookingStatus = "held" | "confirmed" | "reversed" | "expired";
 export type BookingFlag = "typed-ref" | "amount-not-seen" | "late-payment" | "no-screenshot";
 export type EmailKind = "confirmation" | "owner" | "reminder";
-export type EmailState = "pending" | "sent" | "failed" | "skipped";
-type EmailStatus = { state: EmailState; attempts: number };
+export type EmailState = "pending" | "sending" | "sent" | "failed" | "skipped";
+type EmailStatus = { state: EmailState; attempts: number; claimedAt?: Date };
 
 export type BookingView = {
   id: string;
@@ -91,6 +91,8 @@ const HOLD_MINUTES = 10;
 const REMINDER_LEAD = 15 * MIN;
 const MAX_LIVE_HOLDS_PER_IP = 5;
 const MAX_EMAIL_ATTEMPTS = 3;
+/** A `sending` claim older than this was abandoned (crash or hung send) and may be taken again. */
+const STALE_CLAIM = 3 * MIN;
 const RETENTION = 180 * DAY;
 const REMOVED = "removed";
 type PersonalField = "name" | "phone" | "email" | "upiRef";
@@ -486,12 +488,37 @@ export async function expireHolds(db: Db, now: number): Promise<number> {
   return r.modifiedCount;
 }
 
-const retryable = (kind: EmailKind): Filter<BookingDoc> => ({
+const retryable = (kind: EmailKind, now: number): Filter<BookingDoc> => ({
   $or: [
     { [`emails.${kind}.state`]: "pending" },
     { [`emails.${kind}.state`]: "failed", [`emails.${kind}.attempts`]: { $lt: MAX_EMAIL_ATTEMPTS } },
+    {
+      [`emails.${kind}.state`]: "sending",
+      [`emails.${kind}.claimedAt`]: { $lte: new Date(now - STALE_CLAIM) },
+      [`emails.${kind}.attempts`]: { $lt: MAX_EMAIL_ATTEMPTS },
+    },
   ],
 });
+
+/**
+ * Claims an email for sending: a compare-and-set to `sending`, so of any concurrent senders only one wins.
+ * A fresh `sending` claim blocks everyone; a stale one (abandoned) can be taken, which counts as an attempt.
+ */
+export async function claimEmail(db: Db, id: string, kind: EmailKind, now: number): Promise<boolean> {
+  const col = bookingsCol(db);
+  const s = `emails.${kind}.state`;
+  const a = `emails.${kind}.attempts`;
+  const fresh = await col.updateOne(
+    { _id: id, $or: [{ [s]: "pending" }, { [s]: "failed", [a]: { $lt: MAX_EMAIL_ATTEMPTS } }] },
+    { $set: { [s]: "sending", [`emails.${kind}.claimedAt`]: new Date(now) } },
+  );
+  if (fresh.modifiedCount === 1) return true;
+  const stale = await col.updateOne(
+    { _id: id, [s]: "sending", [`emails.${kind}.claimedAt`]: { $lte: new Date(now - STALE_CLAIM) }, [a]: { $lt: MAX_EMAIL_ATTEMPTS } },
+    { $set: { [`emails.${kind}.claimedAt`]: new Date(now) }, $inc: { [a]: 1 } },
+  );
+  return stale.modifiedCount === 1;
+}
 
 /**
  * Emails to send now. Confirmation: confirmed bookings. Owner: confirmed bookings, and late payments whose
@@ -501,17 +528,17 @@ export async function dueEmails(db: Db, now: number): Promise<{ id: string; kind
   const col = bookingsCol(db);
   const ids = async (filter: Filter<BookingDoc>) =>
     (await col.find(filter, { projection: { _id: 1 } }).sort({ createdAt: 1 }).toArray()).map((d) => d._id);
-  const confirmation = await ids({ status: "confirmed", ...retryable("confirmation") });
+  const confirmation = await ids({ status: "confirmed", ...retryable("confirmation", now) });
   const owner = await ids({
     $and: [
       { $or: [{ status: "confirmed" }, { status: "expired", flags: "late-payment" }] },
-      retryable("owner"),
+      retryable("owner", now),
     ],
   });
   const reminder = await ids({
     status: "confirmed",
     startsAt: { $gt: new Date(now), $lte: new Date(now + REMINDER_LEAD) },
-    ...retryable("reminder"),
+    ...retryable("reminder", now),
   });
   return [
     ...confirmation.map((id) => ({ id, kind: "confirmation" as const })),
@@ -523,7 +550,7 @@ export async function dueEmails(db: Db, now: number): Promise<{ id: string; kind
 export async function markEmail(db: Db, id: string, kind: EmailKind, state: "sent" | "failed"): Promise<void> {
   await bookingsCol(db).updateOne(
     { _id: id },
-    { $set: { [`emails.${kind}.state`]: state }, $inc: { [`emails.${kind}.attempts`]: 1 } },
+    { $set: { [`emails.${kind}.state`]: state }, $unset: { [`emails.${kind}.claimedAt`]: "" }, $inc: { [`emails.${kind}.attempts`]: 1 } },
   );
 }
 
