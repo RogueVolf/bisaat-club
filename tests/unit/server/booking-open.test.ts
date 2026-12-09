@@ -12,6 +12,12 @@ describe("bookingOpen", () => {
     vi.stubEnv("MONGODB_URI_BOOKINGS", "mongodb://127.0.0.1:1/x");
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
     vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("DATA_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    vi.stubEnv("GMAIL_USER", "");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("BOOKINGS_LOCAL_STANDINS", "");
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -41,8 +47,30 @@ describe("bookingOpen", () => {
   it("is off in production without screenshot storage", () => {
     addQr();
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("GMAIL_USER", "club@example.com");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
     expect(bookingOpen()).toBe(false);
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
     expect(bookingOpen()).toBe(true);
+  });
+
+  it("is off in production without Gmail, rather than failing to email later", () => {
+    addQr();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
+    expect(bookingOpen()).toBe(false);
+    vi.stubEnv("GMAIL_USER", "club@example.com");
+    expect(bookingOpen()).toBe(false);
+    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    expect(bookingOpen()).toBe(true);
+  });
+
+  it("is off without a usable DATA_ENCRYPTION_KEY, and does not throw", () => {
+    addQr();
+    for (const key of ["", "   ", "not base64!", Buffer.alloc(16, 1).toString("base64")]) {
+      vi.stubEnv("DATA_ENCRYPTION_KEY", key);
+      expect(() => bookingOpen()).not.toThrow();
+      expect(bookingOpen()).toBe(false);
+    }
   });
 });

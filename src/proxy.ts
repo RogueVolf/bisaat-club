@@ -65,9 +65,10 @@ function writeAllowed(method: string, path: string): boolean {
   return method === "POST" && WRITE_ROUTES.some((r) => r.test(path));
 }
 
-/** The owner page exists only when both of its secrets are configured. */
+/** The owner page exists only when both of its secrets are configured, each at least 16 characters (as session.ts). */
 function adminEnabled(): boolean {
-  return Boolean(process.env.ADMIN_PASSKEY?.trim() && process.env.ADMIN_SESSION_SECRET?.trim());
+  const long = (v: string | undefined) => (v?.trim().length ?? 0) >= 16;
+  return long(process.env.ADMIN_PASSKEY) && long(process.env.ADMIN_SESSION_SECRET);
 }
 
 export function createProxy({ limiter, isDev }: ProxyDeps) {

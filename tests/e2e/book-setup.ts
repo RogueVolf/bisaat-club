@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MongoClient } from "mongodb";
 import sharp from "sharp";
@@ -7,8 +8,20 @@ import { COLLECTIONS, VALIDATION_OPTIONS, VALIDATORS } from "../../src/server/db
 import { deleteTestBookings } from "./book-data";
 
 export const QR_FILE = path.resolve("public/pay/upi-qr.png");
-/** Written when setup put a test QR in place, so teardown removes only a QR it created. */
+/**
+ * Written when setup put a test QR in place, holding the SHA-256 of the file it wrote, so teardown removes the QR
+ * only while it is still that exact file: a real QR the owner put there is never deleted.
+ */
 export const QR_MARKER = path.resolve(".data/e2e-test-qr");
+
+export const fileHash = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+
+/** Whether the QR in public/pay/ is the test QR a setup wrote (the marker holds its hash). */
+export function isOurTestQr(): boolean {
+  if (!existsSync(QR_MARKER) || !existsSync(QR_FILE)) return false;
+  const recorded = readFileSync(QR_MARKER, "utf8").trim();
+  return /^[0-9a-f]{64}$/.test(recorded) && recorded === fileHash(QR_FILE);
+}
 
 /** A QR-like test image (not a real payment code): 25 x 25 modules with finder squares, 8 px each. */
 async function testQr(): Promise<Buffer> {
@@ -54,11 +67,16 @@ async function ensureBookingCollections(uri: string, dbName: string) {
 }
 
 export default async function globalSetup() {
-  if (!existsSync(QR_FILE)) {
+  if (existsSync(QR_FILE)) {
+    // A QR is already there. Keep the marker only if it is our own test QR left by an interrupted run;
+    // otherwise the QR is the owner's, and a stale marker must not let teardown delete it.
+    if (existsSync(QR_MARKER) && !isOurTestQr()) rmSync(QR_MARKER, { force: true });
+  } else {
+    const qr = await testQr();
     mkdirSync(path.dirname(QR_FILE), { recursive: true });
-    writeFileSync(QR_FILE, await testQr());
+    writeFileSync(QR_FILE, qr);
     mkdirSync(path.dirname(QR_MARKER), { recursive: true });
-    writeFileSync(QR_MARKER, "");
+    writeFileSync(QR_MARKER, createHash("sha256").update(qr).digest("hex"));
   }
   const { MONGODB_URI_BOOKINGS: uri, MONGODB_DB: dbName, DATA_ENCRYPTION_KEY: key } = process.env;
   if (uri && dbName && key) {

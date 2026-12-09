@@ -150,8 +150,11 @@ test.describe("room poster", () => {
   });
 });
 
-test("GET /admin is refused with 403", async ({ request }) => {
-  expect((await request.get("/admin")).status()).toBe(403);
+// This server has the admin env (playwright.config.ts); without it /admin is 403 (fallback.spec.ts).
+test("GET /admin without a session goes to the owner sign-in", async ({ request }) => {
+  const res = await request.get("/admin", { maxRedirects: 0 });
+  expect(res.status()).toBe(307);
+  expect(res.headers()["location"]).toMatch(/\/admin\/login$/);
 });
 
 test("POST /api/content is refused with 405", async ({ request }) => {

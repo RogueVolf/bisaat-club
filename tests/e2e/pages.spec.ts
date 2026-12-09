@@ -117,8 +117,11 @@ for (const path of ["/nope", "/Prices", "/prices/x"]) {
   });
 }
 
-test("/admin is still forbidden", async ({ request }) => {
-  expect((await request.get("/admin")).status()).toBe(403);
+test("/admin shows no bookings without a session", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.locator("h1")).toHaveText("Owner sign-in");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 
 test("an inner page scrolls", async ({ page }) => {

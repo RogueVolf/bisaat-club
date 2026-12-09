@@ -38,3 +38,12 @@ export async function hitLimit(
   const count = doc?.count ?? 1;
   return count <= limit ? { ok: true, retryAfterS: 0 } : { ok: false, retryAfterS: Math.max(1, Math.ceil((end - now) / 1000)) };
 }
+
+/**
+ * Gives back one hit counted by hitLimit with the same key, window and `now`. For limits on failures only: count
+ * the attempt first (so concurrent attempts are bounded too), then release it when it succeeded.
+ */
+export async function releaseLimit(db: Db, key: string, windowMs: number, now: number = Date.now()): Promise<void> {
+  const start = Math.floor(now / windowMs) * windowMs;
+  await db.collection<Window>(COLLECTIONS.rateLimits).updateOne({ _id: `${key}:${start}`, count: { $gt: 0 } }, { $inc: { count: -1 } });
+}

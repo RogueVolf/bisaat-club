@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import { ADMIN_PASSKEY, ADMIN_SESSION_SECRET } from "./tests/e2e/admin-env";
 
 const PORT = 3200;
 // Deliberately not SITE_URL: a shell with a production SITE_URL must never point the tests at production.
@@ -24,6 +25,9 @@ const BOOKING_ENV = {
   SITE_URL: baseURL,
   // Screenshots and emails go to .data/ (src/server/bookings/standins.ts), as in development
   BOOKINGS_LOCAL_STANDINS: "1",
+  // The owner's /admin, with throwaway secrets made for this run (tests/e2e/admin-env.ts)
+  ADMIN_PASSKEY,
+  ADMIN_SESSION_SECRET,
 };
 
 // The database-down suite has its own config (playwright.fallback.config.ts); book-off runs in its own project.

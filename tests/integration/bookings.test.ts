@@ -7,7 +7,7 @@ import {
   adminAddBooking, attachScreenshot, availability, confirmBooking, dueEmails, expireHolds, getById, getByToken,
   holdBooking, listDay, lockTestHooks, markEmail, markScreenshotDeleted, purgeOld, reverseBooking, type Customer,
 } from "../../src/server/bookings/repository";
-import { hitLimit } from "../../src/server/bookings/rate-limit";
+import { hitLimit, releaseLimit } from "../../src/server/bookings/rate-limit";
 import { ipKey } from "../../src/server/bookings/crypto";
 
 const uri = process.env.MONGODB_URI_TEST;
@@ -403,5 +403,20 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     const doc = (await db.collection("rateLimits").findOne({ _id: `k:${t0 - 10_000}` as never }))!;
     expect(doc.count).toBe(4);
     expect(doc.expiresAt.getTime()).toBe(t0 - 10_000 + W);
+  });
+
+  it("releaseLimit gives back one hit in the same window, so only failures count", async () => {
+    const W = 60_000;
+    const t0 = Math.floor(NOW / W) * W + 5_000;
+    // Ten successes, each released: never limited
+    for (let i = 0; i < 10; i++) {
+      expect((await hitLimit(db, "pk", 5, W, t0)).ok).toBe(true);
+      await releaseLimit(db, "pk", W, t0);
+    }
+    for (let i = 0; i < 5; i++) expect((await hitLimit(db, "pk", 5, W, t0)).ok).toBe(true);
+    expect((await hitLimit(db, "pk", 5, W, t0)).ok).toBe(false);
+    // Releasing in a window with no document creates nothing
+    await releaseLimit(db, "none", W, t0);
+    expect(await db.collection("rateLimits").findOne({ _id: `none:${t0 - 5_000}` as never })).toBeNull();
   });
 });

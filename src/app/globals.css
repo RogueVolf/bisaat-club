@@ -283,6 +283,79 @@ html[data-mode="night"] .bk-field input:not([type="radio"]):not([type="file"]){b
 .bk-field input.bk-ref{font-size:20px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 #page .bk-off-lead{margin:8px 0 6px;font-size:20px;font-weight:700;color:var(--head)}
 
+/* Owner admin (/admin): the booking styles, wider for the day grid and list. Mobile first: the owner uses it on a phone at the desk */
+#page.adm-page{max-width:1120px}
+.adm{margin:0}
+#page .adm h1{margin:0}
+#page .adm h2{margin:0;font-size:22px}
+.adm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.adm-top form{margin:0}
+#page .adm-logout{margin:0;padding:0 4px}
+.adm-days{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 18px}
+.adm-days>a{flex:1 1 140px;gap:6px}
+.adm-pick{display:flex;align-items:flex-end;gap:8px;flex:2 1 240px;margin:0}
+.adm-pick .bk-field{flex:1 1 auto;min-width:0}
+.adm-pick .bk-field label{font-size:13px}
+.adm .bk-field select,.adm .bk-field input[type="date"]{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid color-mix(in srgb,var(--text) 38%,transparent);border-radius:12px;background:color-mix(in srgb,var(--sheet) 55%,#fff);color:var(--text);font:400 16px var(--font-dm-sans),system-ui,sans-serif}
+html[data-mode="night"] .adm .bk-field select,html[data-mode="night"] .adm .bk-field input[type="date"]{background:rgba(243,235,221,.06);color-scheme:dark}
+.adm-dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px;padding:14px 0 0;border-top:1px solid var(--line)}
+.adm-dayhead h2{flex:1 1 auto}
+.adm-today{font-weight:500;color:var(--kick)}
+#page .adm-totoday{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+#page .adm-add{flex:1 1 100%;max-width:none;min-height:48px}
+#page .adm-done{flex-basis:100%;margin:0;font-weight:600;color:var(--head)}
+#page .adm-done:empty{display:none}
+.adm-grid,.adm-list{margin:0 0 24px}
+#page .adm-grid h4{margin:0 0 6px;font-size:15px;color:var(--head)}
+.adm-station+.adm-station{margin-top:12px}
+.adm-hours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.adm-h{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;padding:4px 2px;border:1.5px solid var(--line);border-radius:8px;line-height:1.15;text-align:center}
+.adm-h-t{font-size:13px;font-weight:700;color:var(--head);white-space:nowrap}
+.adm-h-s{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--text) 70%,transparent)}
+.adm-booked{border-color:var(--cta);background:var(--cta)}
+.adm-booked .adm-h-t,.adm-booked .adm-h-s{color:var(--cta-text)}
+.adm-held{border-style:dashed;border-color:var(--deep-amber);background:color-mix(in srgb,var(--amber) 22%,transparent)}
+@media (min-width:760px){ .adm-hours{grid-template-columns:repeat(12,minmax(0,1fr))} #page .adm-add{flex:0 0 auto;min-width:200px} }
+#page .adm-empty{margin:0;padding:12px 0}
+.adm-b{margin:0 0 12px;padding:14px;border:1.5px solid var(--line);border-radius:14px}
+.adm-s-reversed,.adm-s-expired{border-style:dashed;opacity:.78}
+.adm-b-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}
+#page .adm-b h4{margin:0;font-size:17px;line-height:1.3;color:var(--head)}
+.adm-status{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--head)}
+.adm-s-confirmed .adm-status{background:var(--cta);color:var(--cta-text)}
+.adm-s-held .adm-status{background:color-mix(in srgb,var(--amber) 30%,transparent)}
+.adm-flags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.adm-flags li{padding:2px 8px;border:1px solid var(--bad);border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;color:var(--bad)}
+.adm-b-body{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:10px}
+#page .adm-b dl{flex:1 1 260px;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px;line-height:1.45}
+#page .adm-b dt{font-size:11px;padding-top:3px}
+#page .adm-b dd{overflow-wrap:anywhere}
+#page .adm-b dd a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0;font-weight:700}
+.adm-b small{font-size:13px;color:color-mix(in srgb,var(--text) 75%,transparent)}
+.adm-ref,.adm-upi{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.adm-emails{display:flex;flex-wrap:wrap;gap:0 12px;margin:0;padding:0;list-style:none}
+.adm-e-failed{font-weight:700;color:var(--bad)}
+#page .adm-shot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px;font-weight:700;text-decoration:none}
+.adm-shot img{display:block;width:96px;height:192px;object-fit:cover;object-position:top;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.adm-shot span{display:inline-flex;align-items:center;min-height:32px;text-decoration:underline}
+.adm-b-actions{margin-top:12px}
+#page .adm-danger{min-height:44px;border-color:var(--bad);color:var(--bad)}
+.adm-danger-primary{background:var(--bad) !important;color:#fff !important}
+html[data-mode="night"] .adm-danger-primary{color:#1F2A44 !important}
+.adm-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:20px 18px;border:0;border-radius:18px;background:var(--sheet);color:var(--text);overscroll-behavior:contain;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.adm-dialog::backdrop{background:rgba(31,42,68,.72)}
+#page .adm-dialog h2{margin:0 0 8px;font-size:21px;line-height:1.25}
+.adm-dialog .bk-field{margin-top:10px}
+.adm-dialog .bk-actions{margin-top:8px}
+.adm-dialog .bk-error:empty{min-height:0;margin:0}
+#page .adm-consequence{margin:0 0 6px;font-weight:700;color:var(--head)}
+.adm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.adm-row .bk-field{margin-top:10px}
+#page .adm-dialog-error{margin:8px 0 0}
+.adm-login{margin-top:12px}
+.adm button:focus-visible,.adm a:focus-visible,.adm input:focus-visible,.adm select:focus-visible,.adm-dialog :focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+@media (prefers-reduced-motion:no-preference){ .adm-dialog[open]{animation:menu-in .15s ease-out} }
+
 /* Decor (src/components/Decor.tsx): line ornaments in the kicker colour, faint, never in the way */
 .orn{display:block;width:100%;height:100%}
 .decor{color:var(--kick);opacity:.34;pointer-events:none;user-select:none}

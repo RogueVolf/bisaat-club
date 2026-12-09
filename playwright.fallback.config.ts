@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 // Same production build as the main config, but MongoDB is unreachable. Runs after the main
@@ -25,8 +26,13 @@ export default defineConfig({
     env: {
       MONGODB_URI_READ: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500",
       MONGODB_URI_BOOKINGS: "mongodb://127.0.0.1:1/bisaat?serverSelectionTimeoutMS=500",
-      // Screenshot storage counts as available (src/server/bookings/standins.ts), so only the database is down
+      // Screenshot storage and mail count as available (src/server/bookings/standins.ts), and there is an
+      // encryption key, so only the database is down
       BOOKINGS_LOCAL_STANDINS: "1",
+      DATA_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+      // No admin here: /admin must answer 403 (fallback.spec.ts), whatever a local .env says
+      ADMIN_PASSKEY: "",
+      ADMIN_SESSION_SECRET: "",
     },
   },
 });

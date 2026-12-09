@@ -37,3 +37,14 @@ test("with the bookings database unreachable /book offers WhatsApp instead", asy
   await expect(page.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+/);
   await expect(page.getByRole("radio")).toHaveCount(0);
 });
+
+test("without the admin env, /admin and its sign-in answer 403", async ({ request, baseURL }) => {
+  // This server has no ADMIN_PASSKEY or ADMIN_SESSION_SECRET (playwright.fallback.config.ts)
+  for (const p of ["/admin", "/admin/login"]) {
+    expect((await request.get(p, { maxRedirects: 0 })).status()).toBe(403);
+  }
+  // Next drops the trailing slash first (308); where that lands is refused too
+  expect((await request.get("/Admin/")).status()).toBe(403);
+  const login = await request.post("/api/admin/login", { form: { passkey: "anything-at-all" }, headers: { origin: new URL(baseURL!).origin }, maxRedirects: 0 });
+  expect(login.status()).toBe(403);
+});

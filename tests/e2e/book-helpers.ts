@@ -22,8 +22,11 @@ export const STATION_NAME: Record<Station, string> = {
   "xbox-sim": "Xbox sim rig",
 };
 
-/** A fresh test address (see book-data.ts), so each test has its own rate limits and hold count. */
-export const newTestIp = () => `${TEST_NET}${1 + Math.floor(Math.random() * 254)}`;
+/**
+ * A fresh test address (see book-data.ts), so each test has its own rate limits and hold count. 200 and up are
+ * kept for tests that must not share an address at all (adminRateLimitIp).
+ */
+export const newTestIp = () => `${TEST_NET}${1 + Math.floor(Math.random() * 199)}`;
 
 /** A random 12-digit UPI transaction ID. */
 export const randomRef = () => String(400_000_000_000 + Math.floor(Math.random() * 99_999_999_999));
@@ -41,9 +44,14 @@ export const hourName = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h >= 12 
 
 type Availability = { date: string; taken: Record<Station, number[]>; startHours: number[] };
 
-/** The first start hour free for `hours` hours on the station, on any bookable day. */
-export async function freeSlot(request: APIRequestContext, station: Station, hours = 1): Promise<Slot> {
-  for (const date of bookableDates(SEED.settings, Date.now())) {
+/**
+ * The first start hour free for `hours` hours on the station, on any bookable day. `from: "last"` searches from
+ * the last bookable day back, so a suite running beside the booking suite on the same station never picks the
+ * same hour.
+ */
+export async function freeSlot(request: APIRequestContext, station: Station, hours = 1, from: "first" | "last" = "first"): Promise<Slot> {
+  const dates = bookableDates(SEED.settings, Date.now());
+  for (const date of from === "last" ? dates.reverse() : dates) {
     const res = await request.get(`/api/book/availability?date=${date}`);
     expect(res.status()).toBe(200);
     const a = (await res.json()) as Availability;
@@ -103,4 +111,24 @@ export const CUSTOMER_SECRETS = ["98765", "9876543210", "esha.tester@example.com
 export async function expectNoOverflow(page: Page) {
   const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth }));
   expect(scroll).toBeLessThanOrEqual(width);
+}
+
+/**
+ * Books the slot through /book with a screenshot whose ID cannot be read, so the ID is typed (flagged for the
+ * owner). Returns the booking reference and the transaction ID.
+ */
+export async function bookThroughSite(page: Page, slot: Slot): Promise<{ bookingRef: string; upiRef: string }> {
+  await chooseAndFill(page, slot);
+  await page.getByRole("button", { name: "Hold this slot" }).click();
+  const refEl = page.locator(".bk-summary b", { hasText: /^BC-[0-9A-Z]{4}$/ });
+  await expect(refEl).toBeVisible();
+  const bookingRef = (await refEl.textContent())!.trim();
+  await page.getByRole("button", { name: "I've paid: upload screenshot" }).click();
+  await page.getByLabel("Payment screenshot").setInputFiles({ name: "plain.png", mimeType: "image/png", buffer: PLAIN_RECEIPT });
+  await expect(page.getByText("We couldn't read the transaction ID.")).toBeVisible({ timeout: 30_000 });
+  const upiRef = randomRef();
+  await page.getByLabel("UPI transaction ID").fill(upiRef);
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page).toHaveURL(/\/book\/done\//);
+  return { bookingRef, upiRef };
 }

@@ -132,6 +132,15 @@ describe("proxy /admin", () => {
     expect(make()(req("/admin")).status).toBe(403);
   });
 
+  it("403 when either is too short to be safe (under 16 characters)", () => {
+    vi.stubEnv("ADMIN_PASSKEY", "short-passkey");
+    vi.stubEnv("ADMIN_SESSION_SECRET", "a-session-secret-value");
+    expect(make()(req("/admin")).status).toBe(403);
+    vi.stubEnv("ADMIN_PASSKEY", "a-long-enough-passkey");
+    vi.stubEnv("ADMIN_SESSION_SECRET", "short");
+    expect(make()(req("/admin")).status).toBe(403);
+  });
+
   it("passes with the CSP when both are set", () => {
     vi.stubEnv("ADMIN_PASSKEY", "a-long-enough-passkey");
     vi.stubEnv("ADMIN_SESSION_SECRET", "a-session-secret-value");

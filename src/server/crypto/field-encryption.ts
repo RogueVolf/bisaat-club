@@ -54,6 +54,15 @@ function loadKeys() {
   return keys;
 }
 
+/** Whether DATA_ENCRYPTION_KEY is set and well-formed (32 bytes, base64). Never throws. */
+export function encryptionKeyConfigured(): boolean {
+  try {
+    return parseKey("DATA_ENCRYPTION_KEY", process.env.DATA_ENCRYPTION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 const aad = (context: string) => Buffer.from(`${VERSION}|${context}`, "utf8");
 
 export function isEncrypted(value: unknown): value is string {
