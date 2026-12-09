@@ -1,0 +1,127 @@
+import "server-only";
+import type { Db } from "mongodb";
+import { getSiteContent } from "@/server/content/repository";
+import { getBookingsDb } from "@/server/db/client";
+import { ConfigError } from "@/server/errors";
+import { siteUrl } from "@/server/site-url";
+import { confirmationEmail, latePaymentOwnerEmail, ownerEmail, reminderEmail, type EmailContent } from "./emails";
+import { sendMail, type MailMessage } from "./mailer";
+import {
+  dueEmails, expireHolds, getById, getToken, markEmail, markScreenshotDeleted, purgeOld,
+  type BookingView, type EmailKind,
+} from "./repository";
+import { deleteScreenshot, getScreenshot } from "./screenshots";
+
+// Logs carry the booking reference only, never a name, address, number or error text.
+
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+async function screenshotAttachment(b: BookingView): Promise<MailMessage["attachments"]> {
+  if (!b.screenshotPath) return undefined;
+  try {
+    const shot = await getScreenshot(b.screenshotPath);
+    if (!shot) return undefined;
+    const content = Buffer.isBuffer(shot.body) ? shot.body : Buffer.from(await new Response(shot.body as ReadableStream).arrayBuffer());
+    return [{ filename: `${b.ref}.webp`, content, contentType: shot.contentType }];
+  } catch {
+    console.error(`bookings: screenshot for ${b.ref} could not be attached`);
+    return undefined;
+  }
+}
+
+function ownerAddress(): string {
+  const to = process.env.OWNER_EMAIL?.trim();
+  if (to) return to;
+  if (process.env.NODE_ENV === "production") throw new ConfigError("OWNER_EMAIL is not set");
+  return "owner@bisaat.invalid";
+}
+
+async function compose(db: Db, b: BookingView, kind: EmailKind): Promise<MailMessage> {
+  const { content } = await getSiteContent();
+  const { settings, prices } = content;
+  const base = await siteUrl();
+  let to: string;
+  let mail: EmailContent;
+  let attachments: MailMessage["attachments"];
+  if (kind === "owner") {
+    to = ownerAddress();
+    mail =
+      b.status === "expired"
+        ? latePaymentOwnerEmail(b, settings, prices)
+        : ownerEmail(b, settings, new URL("/admin", base).toString(), prices);
+    attachments = await screenshotAttachment(b);
+  } else {
+    const email = b.customer.email;
+    if (!email || !EMAIL.test(email)) throw new Error("no customer email");
+    to = email;
+    if (kind === "reminder") mail = reminderEmail(b, settings, prices);
+    else {
+      const token = await getToken(db, b.id);
+      mail = confirmationEmail(b, settings, new URL(token ? `/book/done/${token}` : "/book", base).toString(), prices);
+    }
+  }
+  return { to, ...mail, attachments };
+}
+
+/** Whether this email is still wanted: a booking reversed since it was queued gets none. */
+function wanted(b: BookingView, kind: EmailKind): boolean {
+  if (kind === "owner") return b.status === "confirmed" || (b.status === "expired" && b.flags.includes("late-payment"));
+  return b.status === "confirmed";
+}
+
+async function sendOne(db: Db, id: string, kind: EmailKind): Promise<"sent" | "failed" | "skipped"> {
+  const b = await getById(db, id);
+  if (!b || !wanted(b, kind)) return "skipped";
+  let state: "sent" | "failed" = "sent";
+  try {
+    await sendMail(await compose(db, b, kind));
+  } catch {
+    state = "failed";
+    console.error(`bookings: ${kind} email for ${b.ref} failed`);
+  }
+  try {
+    await markEmail(db, id, kind, state);
+  } catch {
+    console.error(`bookings: could not record the ${kind} email state for ${b.ref}`);
+  }
+  return state;
+}
+
+/**
+ * Sends the confirmation and owner emails for a booking now (the owner email becomes the late-payment refund
+ * notice for an expired booking), marking each sent or failed; the tick retries failures. Never throws.
+ */
+export async function sendBookingEmails(id: string): Promise<void> {
+  try {
+    const db = await getBookingsDb();
+    await sendOne(db, id, "confirmation");
+    await sendOne(db, id, "owner");
+  } catch {
+    console.error("bookings: could not send the booking emails");
+  }
+}
+
+export type TickResult = { expired: number; sent: number; failed: number; purged: number };
+
+/** One scheduled run: release lapsed holds, send what is due, purge old data. Idempotent. */
+export async function runTick(now: number): Promise<TickResult> {
+  const db = await getBookingsDb();
+  const expired = await expireHolds(db, now);
+  let sent = 0;
+  let failed = 0;
+  for (const { id, kind } of await dueEmails(db, now)) {
+    const r = await sendOne(db, id, kind);
+    if (r === "sent") sent++;
+    else if (r === "failed") failed++;
+  }
+  const { purged, screenshots } = await purgeOld(db, now);
+  for (const { id, path } of screenshots) {
+    try {
+      await deleteScreenshot(path);
+      await markScreenshotDeleted(db, id);
+    } catch {
+      console.error("bookings: a screenshot past retention could not be deleted; will retry");
+    }
+  }
+  return { expired, sent, failed, purged };
+}

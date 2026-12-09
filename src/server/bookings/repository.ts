@@ -461,6 +461,12 @@ export async function getById(db: Db, id: string): Promise<BookingView | null> {
   return doc ? toView(doc) : null;
 }
 
+/** The confirmation-page token, for the customer's email link. Server-side only; never part of BookingView. */
+export async function getToken(db: Db, id: string): Promise<string | null> {
+  const doc = await bookingsCol(db).findOne({ _id: id }, { projection: { token: 1 } });
+  return doc?.token ?? null;
+}
+
 /** The confirmation page's view: the slot and the customer's first name only. */
 export async function getByToken(
   db: Db,

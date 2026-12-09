@@ -20,10 +20,12 @@
     "key:generate": "tsx scripts/generate-key.ts"
   },
   "dependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.11.4",
     "mongodb": "^7.9.1",
     "next": "16.4.6",
+    "nodemailer": "^10.6.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
