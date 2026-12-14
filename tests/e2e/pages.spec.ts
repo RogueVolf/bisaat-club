@@ -9,7 +9,12 @@ test("menu button opens the page menu; Escape closes it and returns focus", asyn
   await expect(menu).toBeHidden();
   await button.tap();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("link")).toHaveCount(7);
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(7);
+  // Contact under the pages: full address, call and WhatsApp
+  const contact = menu.getByRole("region", { name: "Contact" });
+  await expect(contact).toContainText("Coles Road, Frazer Town, Bengaluru 560005");
+  await expect(contact.getByRole("link", { name: /^Call \+91/ })).toHaveAttribute("href", /^tel:\+91\d{10}$/);
+  await expect(contact.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/91\d{10}$/);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();

@@ -65,7 +65,7 @@ describe("header after opening", () => {
   });
   it("shows the open label and hours from settings, with no countdown", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-12T09:00:00+05:30"));
+    vi.setSystemTime(new Date("2026-12-12T11:00:00+05:30"));
     const settings = { ...SEED.settings, openLabel: "Open now", hoursText: "10 AM to 10 PM" };
     const open = tag(html({ ...SEED, settings }), "open");
     expect(open).toContain("<b>Open now</b>");

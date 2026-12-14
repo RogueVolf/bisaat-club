@@ -28,7 +28,7 @@ export function Header({ settings, home }: { settings: Settings; home: boolean }
         <ModeToggle standalone={!home} />
         <MenuButton />
       </div>
-      <Menu />
+      <Menu settings={settings} />
     </header>
   );
 }

@@ -5,13 +5,13 @@ import { SEED } from "@/content/seed";
 /* Zone copy from the reference page; poses are the phase 2 viewpoints in the larger room (phase 1 poses: scripts/seed.ts PHASE1_POSES). */
 const REF_ZONES = {
   door: { kicker: 'A third space in Frazer Town', title: 'Play. Read. Stay.',
-    body: 'PS5, sim racing, board games and a free library on one floor. Open 9 AM to 11 PM. One rule: no laptops.', price: '',
+    body: 'PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM. One rule: no laptops.', price: '',
     cam: [5.43, 7.25], yaw: 30, pitch: -8, at: null },
   ps5: { kicker: 'Along the left wall', title: 'PS5 corner',
     body: 'Bean bags at one screen, a sofa at the other. Up to four players each. EA FC 27, GTA 6, Tekken 8 and more.', price: '₹300 an hour on weekdays, ₹500 on weekends',
     cam: [5.5, 3.5], yaw: -90, pitch: -11, at: [1.5, 1.0, 3.45] },
   race: { kicker: 'Against the far wall', title: 'Sim racing',
-    body: 'Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.', price: '₹400 to ₹650 an hour',
+    body: 'Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.', price: '₹500 to ₹650 an hour',
     cam: [6.08, 5.3], yaw: 0, pitch: -8, at: [6.03, 1.3, 1.2] },
   games: { kicker: 'In the middle of the room', title: 'Board games and chai',
     body: 'The chill zone. Pick a table, open a box, lose track of the afternoon.', price: '₹500 for 30 days. Free if you book gaming.',
@@ -66,15 +66,15 @@ describe("SEED", () => {
 
   it("settings", () => {
     const s = SEED.settings;
-    expect(s.openingAt).toBe("2026-12-12T09:00:00+05:30");
+    expect(s.openingAt).toBe("2026-12-12T11:00:00+05:30");
     expect(s.bookingUrl).toBe("/book");
     expect(s.bookingLabel).toBe("Book a slot");
     expect(s.whatsapp).toBe("+919945205694");
     expect(s.instagram).toBe("bisaatclub");
-    expect(s.hours.opens).toBe("09:00");
+    expect(s.hours.opens).toBe("11:00");
     expect(s.hours.closes).toBe("23:00");
     expect(s.hours.days).toHaveLength(7);
-    expect(s.hoursText).toBe("9 AM to 11 PM");
+    expect(s.hoursText).toBe("11 AM to 11 PM");
     expect(s.shortAddress).toBe("5th Floor, Gold Mani Business Centre");
     expect(s.address.postalCode).toBe("560005");
     expect(s.openLabel).toBe("Open today");
@@ -92,7 +92,7 @@ describe("SEED", () => {
     const p = Object.fromEntries(SEED.prices.map((x) => [x.id, x]));
     expect(p["ps5-couch"]).toMatchObject({ item: "PS5 couch station, up to 4 players", weekdayRate: 300, weekendRate: 500, unit: "hour" });
     expect(p["ps5-sim"]).toMatchObject({ weekdayRate: 500, weekendRate: 650, unit: "hour" });
-    expect(p["xbox-sim"]).toMatchObject({ weekdayRate: 400, weekendRate: 550, unit: "hour" });
+    expect(p["xbox-sim"]).toMatchObject({ weekdayRate: 500, weekendRate: 650, unit: "hour" });
     expect(p["chill-pass"]).toMatchObject({ weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "Free for anyone who books gaming" });
     expect(p["student-hour"]).toMatchObject({ weekdayRate: null, weekendRate: null, unit: "session", note: "30% off, weekdays 11 AM to 4 PM" });
     expect(p["library"]).toMatchObject({ weekdayRate: null, weekendRate: null, unit: "free", note: "Always free; 500+ books, run by Safar-e-Siyahi (safaresiyahi.in)" });

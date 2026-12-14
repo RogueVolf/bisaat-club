@@ -40,10 +40,17 @@ describe("header", () => {
 });
 
 describe("menu", () => {
-  const h = renderToStaticMarkup(<Menu />);
+  const h = renderToStaticMarkup(<Menu settings={settings} />);
   it("links all seven pages in menu order", () => {
     const hrefs = [...h.matchAll(/href="\/([a-z-]+)"/g)].map((m) => m[1]);
     expect(hrefs).toEqual([...PAGE_SLUGS]);
+  });
+  it("shows the full address, hours, a call link and WhatsApp", () => {
+    expect(h).toContain("5th Floor, Gold Mani Business Centre, Coles Road, Frazer Town, Bengaluru 560005");
+    expect(h).toContain(`Hours: ${settings.hoursText}`);
+    expect(h).toContain('href="tel:+919945205694"');
+    expect(h).toContain("Call +91 99452 05694");
+    expect(h).toContain('href="https://wa.me/919945205694"');
   });
   it("has a close button", () => {
     expect(h).toMatch(/<button[^>]*aria-label="Close menu"/);

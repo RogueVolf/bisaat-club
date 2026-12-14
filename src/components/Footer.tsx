@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Settings } from "@/content/schema";
-import { formatPhone } from "@/content/format";
+import { formatPhone, fullAddress } from "@/content/format";
 import { PAGE_LINKS } from "@/content/pages";
 import { PendingPage } from "./PendingPage";
 
 export function Footer({ settings }: { settings: Settings }) {
   const { address: a } = settings;
-  const place = [a.line1, a.street, a.locality, [a.city, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const place = fullAddress(a);
   return (
     <footer id="foot">
       <nav aria-label="All pages">

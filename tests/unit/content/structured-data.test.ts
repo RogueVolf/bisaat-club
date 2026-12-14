@@ -24,7 +24,7 @@ describe("localBusinessJsonLd", () => {
   });
   it("has opening hours for seven days", () => {
     const spec = ld.openingHoursSpecification;
-    expect(spec.opens).toBe("09:00");
+    expect(spec.opens).toBe("11:00");
     expect(spec.closes).toBe("23:00");
     expect(spec.dayOfWeek).toHaveLength(7);
   });

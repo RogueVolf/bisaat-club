@@ -62,7 +62,7 @@ describe("visit blocks", () => {
     const h = renderToStaticMarkup(<HoursAndAddress settings={settings} />);
     expect(h).toContain("Gold Mani Business Centre");
     expect(h).toContain("Kunafa World");
-    expect(h).toContain("9 AM to 11 PM");
+    expect(h).toContain("11 AM to 11 PM");
     expect(h).toContain(`href="${settings.mapsUrl.replace(/&/g, "&amp;")}"`);
     expect(h).toContain('href="tel:+919945205694"');
     expect(h).toContain("+91 99452 05694");

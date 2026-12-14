@@ -34,3 +34,8 @@ export function formatPhone(e164: string): string {
 export function stationName(prices: { id: string; item: string }[], id: string): string {
   return prices.find((p) => p.id === id)?.item.split(",")[0].trim() ?? id;
 }
+
+/** The address on one line: "5th Floor, Gold Mani Business Centre, Coles Road, Frazer Town, Bengaluru 560005". */
+export function fullAddress(a: { line1: string; street: string; locality: string; city: string; postalCode?: string }): string {
+  return [a.line1, a.street, a.locality, [a.city, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}

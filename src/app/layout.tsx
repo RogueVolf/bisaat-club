@@ -14,7 +14,7 @@ const dmSans = DM_Sans({
 
 const HOME_TITLE = "Bisaat Club · PS5, sim racing, board games and a library in Frazer Town, Bangalore";
 const DESCRIPTION =
-  "PS5, sim racing, board games and a free library on one floor in Frazer Town, Bangalore. Open 9 AM to 11 PM. One rule: no laptops.";
+  "PS5, sim racing, board games and a free library on one floor in Frazer Town, Bangalore. Open 11 AM to 11 PM. One rule: no laptops.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();

@@ -2,14 +2,14 @@ import { DEFAULT_BOOKING, type SiteContent } from "./schema";
 
 export const SEED: SiteContent = {
   settings: {
-    openingAt: "2026-12-12T09:00:00+05:30",
+    openingAt: "2026-12-12T11:00:00+05:30",
     timezone: "Asia/Kolkata",
     hours: {
-      opens: "09:00",
+      opens: "11:00",
       closes: "23:00",
       days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     },
-    hoursText: "9 AM to 11 PM",
+    hoursText: "11 AM to 11 PM",
     openLabel: "Open today",
     address: {
       line1: "5th Floor, Gold Mani Business Centre",
@@ -36,7 +36,7 @@ export const SEED: SiteContent = {
     {
       id: "door", order: 0, spotLabel: null,
       kicker: "A third space in Frazer Town", title: "Play. Read. Stay.",
-      body: "PS5, sim racing, board games and a free library on one floor. Open 9 AM to 11 PM. One rule: no laptops.",
+      body: "PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM. One rule: no laptops.",
       price: "",
       cam: [5.43, 7.25], yaw: 30, pitch: -8, at: null,
     },
@@ -52,7 +52,7 @@ export const SEED: SiteContent = {
       id: "race", order: 2, spotLabel: "Sim rigs",
       kicker: "Against the far wall", title: "Sim racing",
       body: "Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.",
-      price: "₹400 to ₹650 an hour",
+      price: "₹500 to ₹650 an hour",
       cam: [6.08, 5.3], yaw: 0, pitch: -8, at: [6.03, 1.3, 1.2],
       pageSlug: "sim-racing",
     },
@@ -84,7 +84,7 @@ export const SEED: SiteContent = {
   prices: [
     { id: "ps5-couch", item: "PS5 couch station, up to 4 players", weekdayRate: 300, weekendRate: 500, unit: "hour", note: "", order: 0 },
     { id: "ps5-sim", item: "PS5 sim rig", weekdayRate: 500, weekendRate: 650, unit: "hour", note: "", order: 1 },
-    { id: "xbox-sim", item: "Xbox sim rig", weekdayRate: 400, weekendRate: 550, unit: "hour", note: "", order: 2 },
+    { id: "xbox-sim", item: "Xbox sim rig", weekdayRate: 500, weekendRate: 650, unit: "hour", note: "", order: 2 },
     { id: "chill-pass", item: "Chill-zone pass", weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "Free for anyone who books gaming", order: 3 },
     { id: "student-hour", item: "Student Hour", weekdayRate: null, weekendRate: null, unit: "session", note: "30% off, weekdays 11 AM to 4 PM", order: 4 },
     { id: "library", item: "Library", weekdayRate: null, weekendRate: null, unit: "free", note: "Always free; 500+ books, run by Safar-e-Siyahi (safaresiyahi.in)", order: 5 },

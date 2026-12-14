@@ -10,6 +10,6 @@ describe("OpensLine", () => {
     expect(at("2026-11-27T12:00:00+05:30")).toContain("Opens Sat 12 Dec");
   });
   it("shows nothing once open", () => {
-    expect(at("2026-12-12T09:00:00+05:30")).toBe("");
+    expect(at("2026-12-12T11:00:00+05:30")).toBe("");
   });
 });
