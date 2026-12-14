@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { bookableDates } from "../../src/booking/rules";
+import { bookableDates, unitsOf } from "../../src/booking/rules";
 import { SEED } from "../../src/content/seed";
 import { TEST_NET } from "./book-data";
 
@@ -15,6 +15,9 @@ const STATION_BY_PROJECT: Record<string, Station> = {
   "chromium-390": "xbox-sim",
 };
 export const stationFor = (project: string): Station => STATION_BY_PROJECT[project] ?? "ps5-couch";
+
+/** How many bookings one hour of the station takes (the PS5 couch station has two). */
+export const unitsFor = (station: Station): number => unitsOf(station);
 
 export const STATION_NAME: Record<Station, string> = {
   "ps5-couch": "PS5 couch station",

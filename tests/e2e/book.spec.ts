@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   CUSTOMER_SECRETS, chooseAndFill, dayName, expectNoOverflow, freeSlot, hourName, newTestIp, PLAIN_RECEIPT, randomRef,
-  receipt, STATION_NAME, stationFor,
+  receipt, STATION_NAME, stationFor, unitsFor,
 } from "./book-helpers";
 
 // Runs against the local MongoDB (MONGODB_URI_WRITE stands in for the bookings user) and the .data/ outbox and
@@ -51,7 +51,13 @@ test("books a slot end to end: QR, screenshot, the ID read by OCR, the confirmat
   for (const body of [html, availability]) {
     for (const secret of [...CUSTOMER_SECRETS, ref]) expect(body).not.toContain(secret);
   }
-  expect(JSON.parse(availability).taken[slot.station]).toContain(slot.start);
+  const takenNow = JSON.parse(availability).taken[slot.station];
+  if (unitsFor(slot.station) > 1) {
+    // One of the couch stations is still free that hour
+    expect(takenNow).not.toContain(slot.start);
+    return;
+  }
+  expect(takenNow).toContain(slot.start);
 
   // A fresh visitor sees the hour as booked
   const other = await browser.newContext();

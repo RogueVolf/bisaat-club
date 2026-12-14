@@ -81,6 +81,22 @@ export function formatHour(h: number): string {
   return `${h % 12 === 0 ? 12 : h % 12} ${suffix}`;
 }
 
+/** How many of each station the club has. A station-hour is taken only when all of them are booked or held. */
+export const STATION_UNITS: Record<StationId, number> = { "ps5-couch": 2, "ps5-sim": 1, "xbox-sim": 1 };
+
+export function unitsOf(station: StationId): number {
+  return STATION_UNITS[station] ?? 1;
+}
+
 export function lockId(station: string, date: string, hour: number): string {
   return `${station}:${date}:${hour}`;
+}
+
+/**
+ * The lock ids for one station-hour, one per unit: the first is lockId() (as before stations had units), the
+ * rest `<lockId>:2`, `<lockId>:3`... The staff assign the actual unit at the club.
+ */
+export function unitLockIds(station: StationId, date: string, hour: number): string[] {
+  const base = lockId(station, date, hour);
+  return Array.from({ length: unitsOf(station) }, (_, k) => (k === 0 ? base : `${base}:${k + 1}`));
 }

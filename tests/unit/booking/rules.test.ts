@@ -97,3 +97,13 @@ describe("booking settings schema", () => {
     expect(with_([])).toBe(false);
   });
 });
+
+describe("station units", () => {
+  it("the PS5 couch station has two lock ids per hour (the first as before), the others one", async () => {
+    const { unitLockIds, unitsOf } = await import("@/booking/rules");
+    expect(unitsOf("ps5-couch")).toBe(2);
+    expect(unitLockIds("ps5-couch", "2026-12-12", 18)).toEqual(["ps5-couch:2026-12-12:18", "ps5-couch:2026-12-12:18:2"]);
+    expect(unitLockIds("ps5-sim", "2026-12-12", 18)).toEqual(["ps5-sim:2026-12-12:18"]);
+    expect(unitLockIds("xbox-sim", "2026-12-12", 11)).toEqual(["xbox-sim:2026-12-12:11"]);
+  });
+});

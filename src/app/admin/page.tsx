@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { formatHour, istHourNow, istToday } from "@/booking/rules";
+import { formatHour, istHourNow, istToday, unitsOf } from "@/booking/rules";
 import { formatPhone, stationName } from "@/content/format";
 import type { PriceItem, StationId } from "@/content/schema";
 import { requireAdmin } from "@/server/admin/session";
@@ -75,20 +75,31 @@ function emailText(state: EmailState, attempts: number): string {
   }
 }
 
-type Cell = "free" | "held" | "booked";
+type Cell = { booked: number; held: number };
 
 function dayGrid(bookings: BookingView[], stations: StationId[], hours: number[], now: number): Record<string, Cell[]> {
-  const grid = Object.fromEntries(stations.map((s) => [s, hours.map((): Cell => "free")]));
+  const grid = Object.fromEntries(stations.map((s) => [s, hours.map((): Cell => ({ booked: 0, held: 0 }))]));
   for (const b of bookings) {
-    const state: Cell | null =
+    const kind =
       b.status === "confirmed" ? "booked" : b.status === "held" && b.holdExpiresAt && b.holdExpiresAt.getTime() > now ? "held" : null;
-    if (!state || !grid[b.station]) continue;
+    if (!kind || !grid[b.station]) continue;
     for (const h of b.hours) {
       const i = hours.indexOf(h);
-      if (i >= 0) grid[b.station][i] = state;
+      if (i >= 0) grid[b.station][i][kind]++;
     }
   }
   return grid;
+}
+
+/** The cell's look and words. With more than one unit (the PS5 couch station) a part-used hour says "1 of 2 booked". */
+function cellView(c: Cell, units: number): { cls: "free" | "held" | "booked"; text: string } {
+  const used = c.booked + c.held;
+  if (used === 0) return { cls: "free", text: "Free" };
+  const cls = used >= units ? (c.booked > 0 ? "booked" : "held") : "held";
+  if (units === 1) return { cls, text: c.booked ? "Booked" : "Held" };
+  if (used >= units && c.held === 0) return { cls, text: "Booked" };
+  const parts = [c.booked && `${c.booked} booked`, c.held && `${c.held} held`].filter(Boolean).join(", ");
+  return { cls, text: `${parts} of ${units}` };
 }
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
@@ -181,14 +192,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </h3>
             {stations.map((s) => (
               <div key={s} className="adm-station">
-                <h4>{names[s]}</h4>
+                <h4>
+                  {names[s]}
+                  {unitsOf(s) > 1 ? ` (${unitsOf(s)} stations)` : ""}
+                </h4>
                 <ol className="adm-hours" aria-label={`${names[s]} on ${formatDate(date)}`}>
-                  {hours.map((h, i) => (
-                    <li key={h} className={`adm-h adm-${grid[s][i]}`}>
-                      <span className="adm-h-t">{formatHour(h)}</span>
-                      <span className="adm-h-s">{grid[s][i] === "free" ? "Free" : grid[s][i] === "held" ? "Held" : "Booked"}</span>
-                    </li>
-                  ))}
+                  {hours.map((h, i) => {
+                    const v = cellView(grid[s][i], unitsOf(s));
+                    return (
+                      <li key={h} className={`adm-h adm-${v.cls}`}>
+                        <span className="adm-h-t">{formatHour(h)}</span>
+                        <span className="adm-h-s">{v.text}</span>
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
             ))}

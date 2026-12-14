@@ -1,7 +1,7 @@
 import "server-only";
 import { ObjectId, type Db, type Filter } from "mongodb";
 import { STATION_IDS, type StationId } from "@/content/schema";
-import { lockId } from "@/booking/rules";
+import { unitLockIds, unitsOf } from "@/booking/rules";
 import { decryptField, encryptField, isEncrypted } from "@/server/crypto/field-encryption";
 import { COLLECTIONS } from "@/server/db/validators";
 import { newRef, newToken, upiRefHash } from "./crypto";
@@ -10,7 +10,8 @@ import { newRef, newToken, upiRefHash } from "./crypto";
  * Bookings and slot locks. Every function takes its Db, so the routes pass getBookingsDb() and the tests pass
  * a throwaway database.
  *
- * Double booking is prevented by `slotLocks`: one document per station-hour with `_id` `<station>:<date>:<hour>`.
+ * Double booking is prevented by `slotLocks`: one document per station-hour-unit, `_id` `<station>:<date>:<hour>` for
+ * the first unit and `<station>:<date>:<hour>:<n>` for unit n (see unitLockIds; the PS5 couch station has two).
  * A hold's locks carry `expiresAt` and are live while `expiresAt > now`; a confirmed booking's locks have no
  * `expiresAt` and can never be taken over. Locks are taken in hour order and a failure releases what was
  * taken, so of any set of competing requests the one that wins the contested hour always completes.
@@ -161,12 +162,14 @@ export const lockTestHooks: { beforeTakeover?: (lockId: string) => Promise<void>
 const TAKE_ATTEMPTS = 3;
 
 /**
- * Takes the locks in order for `bookingId`, with `expiresAt` for a hold or none for a confirmed booking. A lock
- * is taken if it is free, already this booking's, or a lapsed hold (replaced atomically). A lock deleted between
- * the insert and the replace (by expireHolds or a reverse) is simply inserted again. On the first lock held live
- * by another booking it releases the locks it took and returns that lock's id; null means all were taken.
+ * Takes one lock per hour for `bookingId`, with `expiresAt` for a hold or none for a confirmed booking. `slots`
+ * holds each hour's unit lock ids. If the booking already has one of an hour's units it keeps that one (so a
+ * confirm never takes a second unit); otherwise it takes the first unit that is free or a lapsed hold (replaced
+ * atomically). A lock deleted between the insert and the replace (by expireHolds or a reverse) is simply inserted
+ * again. On the first hour with every unit held live by others it releases what it took and returns that hour's
+ * index; null means every hour was taken.
  */
-async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt: Date | null, now: number): Promise<string | null> {
+async function acquireLocks(db: Db, bookingId: string, slots: string[][], expiresAt: Date | null, now: number): Promise<number | null> {
   const col = locksCol(db);
   const body = expiresAt ? { bookingId, expiresAt } : { bookingId };
   const taken: string[] = [];
@@ -191,13 +194,20 @@ async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt:
     }
     return false;
   };
-  for (const _id of ids) {
+  const takeSlot = async (units: string[]): Promise<string | null> => {
+    const mine = await col.findOneAndReplace({ _id: { $in: units }, bookingId }, body);
+    if (mine) return mine._id;
+    for (const _id of units) if (await takeOne(_id)) return _id;
+    return null;
+  };
+  for (const [i, units] of slots.entries()) {
     try {
-      if (!(await takeOne(_id))) {
+      const got = await takeSlot(units);
+      if (got === null) {
         await release();
-        return _id;
+        return i;
       }
-      taken.push(_id);
+      taken.push(got);
     } catch (e) {
       await release();
       throw e;
@@ -206,12 +216,23 @@ async function acquireLocks(db: Db, bookingId: string, ids: string[], expiresAt:
   return null;
 }
 
+/** Live locks per hour of a station's day, keyed by hour. */
+function liveCounts(locks: LockDoc[], now: number, exceptBooking?: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const l of locks) {
+    if (!isLive(l, now) || l.bookingId === exceptBooking) continue;
+    const [station, , hour] = l._id.split(":");
+    const key = `${station}:${hour}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Hours among `hours` live-locked by another booking. */
-async function takenHours(db: Db, bookingId: string, station: string, date: string, hours: number[], now: number) {
-  const ids = hours.map((h) => lockId(station, date, h));
-  const locks = await locksCol(db).find({ _id: { $in: ids } }).toArray();
-  const live = new Set(locks.filter((l) => l.bookingId !== bookingId && isLive(l, now)).map((l) => l._id));
-  return hours.filter((h) => live.has(lockId(station, date, h)));
+async function takenHours(db: Db, bookingId: string, station: StationId, date: string, hours: number[], now: number) {
+  const ids = hours.flatMap((h) => unitLockIds(station, date, h));
+  const counts = liveCounts(await locksCol(db).find({ _id: { $in: ids } }).toArray(), now, bookingId);
+  return hours.filter((h) => (counts.get(`${station}:${h}`) ?? 0) >= unitsOf(station));
 }
 
 /** Inserts a new booking, drawing a fresh ref and token if either collides. */
@@ -239,11 +260,11 @@ async function createWithLocks(
 ): Promise<{ ok: true; doc: BookingDoc } | Taken> {
   const id = new ObjectId().toHexString();
   const hours = sortedHours(slot.hours);
-  const ids = hours.map((h) => lockId(slot.station, slot.date, h));
-  const conflict = await acquireLocks(db, id, ids, expiresAt, now);
+  const slots = hours.map((h) => unitLockIds(slot.station, slot.date, h));
+  const conflict = await acquireLocks(db, id, slots, expiresAt, now);
   if (conflict !== null) {
-    // The hour that failed, plus any other requested hour live-locked by someone else.
-    const failed = hours[ids.indexOf(conflict)];
+    // The hour that failed, plus any other requested hour fully live-locked by others.
+    const failed = hours[conflict];
     const others = await takenHours(db, id, slot.station, slot.date, hours, now);
     return { ok: false, reason: "taken", hours: sortedHours([...new Set([failed, ...others])]) };
   }
@@ -258,12 +279,10 @@ async function createWithLocks(
 
 export async function availability(db: Db, date: string, now: number): Promise<Record<StationId, number[]>> {
   const out = Object.fromEntries(STATION_IDS.map((s) => [s, [] as number[]])) as Record<StationId, number[]>;
-  const ids = STATION_IDS.flatMap((s) => Array.from({ length: 24 }, (_, h) => lockId(s, date, h)));
-  const locks = await locksCol(db).find({ _id: { $in: ids } }).toArray();
-  for (const l of locks) {
-    if (!isLive(l, now)) continue;
-    const [station, , hour] = l._id.split(":");
-    out[station as StationId].push(Number(hour));
+  const ids = STATION_IDS.flatMap((s) => Array.from({ length: 24 }, (_, h) => unitLockIds(s, date, h)).flat());
+  const counts = liveCounts(await locksCol(db).find({ _id: { $in: ids } }).toArray(), now);
+  for (const s of STATION_IDS) {
+    for (let h = 0; h < 24; h++) if ((counts.get(`${s}:${h}`) ?? 0) >= unitsOf(s)) out[s].push(h);
   }
   for (const s of STATION_IDS) out[s].sort((a, b) => a - b);
   return out;
@@ -359,9 +378,9 @@ export async function confirmBooking(
   const late = !doc.holdExpiresAt || doc.holdExpiresAt.getTime() <= now;
   const refFields = { upiRef: enc(id, "upiRef", upiRef), upiRefHash: hash, upiRefSource: refSource };
   const flags = withFlags(doc.flags, refSource === "typed" && "typed-ref", late && "late-payment");
-  const ids = doc.hours.map((h) => lockId(doc.station, doc.date, h));
+  const slots = doc.hours.map((h) => unitLockIds(doc.station, doc.date, h));
 
-  if ((await acquireLocks(db, id, ids, null, now)) !== null) {
+  if ((await acquireLocks(db, id, slots, null, now)) !== null) {
     // Paid after the hold lapsed, and the hours are someone else's now: the owner refunds. The ref is kept,
     // so it stays used and the owner's email can show it.
     await locksCol(db).deleteMany({ bookingId: id });

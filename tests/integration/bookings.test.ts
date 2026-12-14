@@ -304,8 +304,42 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
     await expect(col.updateOne({ _id: doc._id }, { $set: { upiRefHash: null } })).rejects.toMatchObject({ code: 121 });
   });
 
+  it("the PS5 couch station takes two bookings an hour, and is taken only when both are used", async () => {
+    const couch = { station: "ps5-couch" as const, hours: [18, 19] };
+    const first = await confirmedId(couch);
+    expect((await availability(db, DATE, NOW + 2 * MIN))["ps5-couch"]).toEqual([]);
+    const second = await heldId({ ...couch, hours: [19], ipKey: "ip-b" }, NOW + 2 * MIN);
+    expect((await availability(db, DATE, NOW + 3 * MIN))["ps5-couch"]).toEqual([19]);
+    // A third booking gets 18 (one unit free) but not 19.
+    expect(await hold({ ...couch, ipKey: "ip-c" }, NOW + 3 * MIN)).toEqual({ ok: false, reason: "taken", hours: [19] });
+    expect((await hold({ station: "ps5-couch", hours: [18], ipKey: "ip-c" }, NOW + 3 * MIN)).ok).toBe(true);
+    expect((await availability(db, DATE, NOW + 4 * MIN))["ps5-couch"]).toEqual([18, 19]);
+    // Confirming keeps the booking on the unit it holds: one lock per hour per booking.
+    await attachScreenshot(db, second, `screens/${second}.webp`, { ref: REF2, amountSeen: true });
+    expect((await confirmBooking(db, second, REF2, "ocr", NOW + 5 * MIN)).ok).toBe(true);
+    const all = await locks();
+    expect(all.filter((l) => l.bookingId === first).length).toBe(2);
+    expect(all.filter((l) => l.bookingId === second).length).toBe(1);
+    expect(all.length).toBe(4);
+    // Reversing one frees one unit.
+    await reverseBooking(db, first, undefined, NOW + 6 * MIN);
+    expect((await availability(db, DATE, NOW + 6 * MIN))["ps5-couch"]).toEqual([]);
+    // Single stations are unchanged.
+    expect((await availability(db, DATE, NOW + 6 * MIN))["ps5-sim"]).toEqual([]);
+  });
+
+  it("a lapsed couch hold is taken over by a new booking, not doubled up", async () => {
+    await heldId({ station: "ps5-couch", hours: [20] });
+    await heldId({ station: "ps5-couch", hours: [20], ipKey: "ip-b" });
+    const later = NOW + 60 * MIN;
+    expect((await hold({ station: "ps5-couch", hours: [20], ipKey: "ip-c" }, later)).ok).toBe(true);
+    expect((await hold({ station: "ps5-couch", hours: [20], ipKey: "ip-d" }, later)).ok).toBe(true);
+    expect(await hold({ station: "ps5-couch", hours: [20], ipKey: "ip-e" }, later)).toEqual({ ok: false, reason: "taken", hours: [20] });
+    expect((await locks()).length).toBe(2);
+  });
+
   it("adminAddBooking confirms at once, blocks the hours and skips emails it cannot send", async () => {
-    const a = await adminAddBooking(db, { station: "ps5-couch", date: DATE, hours: [14, 15], name: "Blocked: maintenance", note: "paid cash" }, NOW);
+    const a = await adminAddBooking(db, { station: "xbox-sim", date: DATE, hours: [14, 15], name: "Blocked: maintenance", note: "paid cash" }, NOW);
     expect(a.ok).toBe(true);
     const id = a.ok ? a.id : "";
     const v = (await getById(db, id))!;
@@ -314,8 +348,8 @@ describe.skipIf(!uri)("booking repository (integration)", () => {
       customer: { name: "Blocked: maintenance", phone: null, email: null },
       emails: { confirmation: { state: "skipped", attempts: 0 }, owner: { state: "skipped", attempts: 0 }, reminder: { state: "skipped", attempts: 0 } },
     });
-    expect(await adminAddBooking(db, { station: "ps5-couch", date: DATE, hours: [15], name: "x" }, NOW)).toEqual({ ok: false, reason: "taken", hours: [15] });
-    expect(await hold({ station: "ps5-couch", hours: [14] })).toEqual({ ok: false, reason: "taken", hours: [14] });
+    expect(await adminAddBooking(db, { station: "xbox-sim", date: DATE, hours: [15], name: "x" }, NOW)).toEqual({ ok: false, reason: "taken", hours: [15] });
+    expect(await hold({ station: "xbox-sim", hours: [14] })).toEqual({ ok: false, reason: "taken", hours: [14] });
 
     const withEmail = await adminAddBooking(db, { station: "ps5-couch", date: DATE, hours: [18], name: "Sana", email: "Sana@Example.com" }, NOW);
     const w = (await getById(db, withEmail.ok ? withEmail.id : ""))!;

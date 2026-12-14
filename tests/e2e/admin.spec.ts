@@ -3,7 +3,7 @@ import { istHourNow, istToday } from "../../src/booking/rules";
 import { ADMIN_PASSKEY } from "./admin-env";
 import { E2E_ADMIN_NOTE, TEST_NET } from "./book-data";
 import {
-  bookThroughSite, dayName, expectNoOverflow, freeSlot, hourName, newTestIp, STATION_NAME, stationFor, type Slot,
+  bookThroughSite, dayName, expectNoOverflow, freeSlot, hourName, newTestIp, STATION_NAME, stationFor, unitsFor, type Slot,
 } from "./book-helpers";
 
 // The owner's /admin, against the local MongoDB like book.spec.ts. The server runs with throwaway admin secrets
@@ -120,15 +120,27 @@ test("a booking made through /book appears with phone, email, ID, screenshot and
   await expect(card.getByRole("link", { name: /Open screenshot/ })).toHaveAttribute("href", /^\/api\/admin\/screenshots\/[0-9a-f]{24}$/);
   // The day grid shows the hour booked
   const grid = page.getByRole("list", { name: `${STATION_NAME[slot.station]} on ${dayName(slot.date)}` });
-  await expect(grid.getByRole("listitem").filter({ hasText: new RegExp(`^${hourName(slot.start)}`) })).toContainText("Booked");
+  await expect(grid.getByRole("listitem").filter({ hasText: new RegExp(`^${hourName(slot.start)}`) })).toContainText(
+    unitsFor(slot.station) > 1 ? `1 booked of ${unitsFor(slot.station)}` : "Booked",
+  );
   await expectNoOverflow(page);
 });
 
 test("Add booking confirms at once and blocks the hours on /book", async ({ page, request }, info) => {
-  const slot = await freeSlot(request, stationFor(info.project.name), 2, "last");
+  const found = await freeSlot(request, stationFor(info.project.name), 2, "last");
   const name = `Blocked: e2e maintenance ${info.project.name} ${Date.now()}`;
   await signIn(page);
-  await page.goto(`/admin?date=${slot.date}`);
+  await page.goto(`/admin?date=${found.date}`);
+  // /book shows an hour taken only when every unit is used, so on the PS5 couch station an hour another test
+  // half-booked still looks free there: pick two hours that are empty on the admin grid.
+  const cells = await page
+    .getByRole("list", { name: `${STATION_NAME[found.station]} on ${dayName(found.date)}` })
+    .getByRole("listitem")
+    .allTextContents();
+  const empty = (h: number) => cells.some((t) => t === `${hourName(h)}Free`);
+  const start = [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11].find((h) => empty(h) && empty(h + 1));
+  if (start === undefined) throw new Error("no two empty hours");
+  const slot: Slot = { ...found, start };
   const opener = page.getByRole("button", { name: "Add booking" });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Add booking" });
@@ -167,8 +179,22 @@ test("Add booking confirms at once and blocks the hours on /book", async ({ page
   await expect(card).toContainText("added by you");
   await expect(card).toContainText("Confirmation: not sent");
 
+  const full = unitsFor(slot.station) === 1 ? "booked" : "free";
+  expect(await hourOnBook(page, slot, slot.start)).toBe(full);
+  expect(await hourOnBook(page, slot, slot.start + 1)).toBe(full);
+
+  // Fill the station's other units for those hours (the PS5 couch station has two)
+  for (let u = 2; u <= unitsFor(slot.station); u++) {
+    await opener.click();
+    await dialog.getByLabel("Station").selectOption(slot.station);
+    await dialog.getByLabel("Start").selectOption(String(slot.start));
+    await dialog.getByLabel("Hours").selectOption("2");
+    await dialog.getByLabel("Name").fill(`Blocked: e2e unit ${u}`);
+    await dialog.getByLabel("Note (optional)").fill(E2E_ADMIN_NOTE);
+    await dialog.getByRole("button", { name: "Save booking" }).click();
+    await expect(dialog).toBeHidden();
+  }
   expect(await hourOnBook(page, slot, slot.start)).toBe("booked");
-  expect(await hourOnBook(page, slot, slot.start + 1)).toBe("booked");
 
   // The same hours again are refused
   await opener.click();
