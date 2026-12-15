@@ -11,9 +11,9 @@ const all = zones.flatMap((z) => POSTER_MODES.flatMap((m) => (Object.keys(POSTER
 const css = readFileSync(path.join(root, "src/app/globals.css"), "utf8");
 
 describe("room posters", () => {
-  it("there are 24: six zones, day and night, portrait and landscape", () => {
-    expect(zones).toEqual(["door", "ps5", "race", "games", "lib", "desk"]);
-    expect(new Set(all).size).toBe(24);
+  it("there are 28: seven zones, day and night, portrait and landscape", () => {
+    expect(zones).toEqual(["door", "ps5", "race", "games", "baithak", "lib", "desk"]);
+    expect(new Set(all).size).toBe(28);
     expect(all).toContain("/posters/door-day-portrait.webp");
   });
 

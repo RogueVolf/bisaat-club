@@ -1,3 +1,4 @@
+import { STATIONS } from "@/booking/rules";
 export function formatCountdown(openingAt: string, now: number): string {
   const m = Math.max(0, Math.floor((Date.parse(openingAt) - now) / 60000));
   return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h ${m % 60}m to go`;
@@ -30,12 +31,20 @@ export function formatPhone(e164: string): string {
   return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
 
-/** The station's short name for customers and the owner: the price item's text before its first comma. */
-export function stationName(prices: { id: string; item: string }[], id: string): string {
-  return prices.find((p) => p.id === id)?.item.split(",")[0].trim() ?? id;
+/** The station's short name for customers and the owner ("PS5 couch station"). */
+export function stationName(id: string): string {
+  return (STATIONS as Record<string, { name: string } | undefined>)[id]?.name ?? id;
 }
 
-/** The address on one line: "5th Floor, Gold Mani Business Centre, Coles Road, Frazer Town, Bengaluru 560005". */
-export function fullAddress(a: { line1: string; street: string; locality: string; city: string; postalCode?: string }): string {
-  return [a.line1, a.street, a.locality, [a.city, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+/**
+ * The address on one line, the same on every page and email:
+ * "5th Floor, Gold Mani Business Center, 39/1, Coles Road, Frazer Town, Bangalore, Karnataka 560005".
+ */
+export function fullAddress(a: { line1: string; street: string; locality: string; city: string; region: string; postalCode?: string }): string {
+  return [a.line1, a.street, a.locality, a.city, [a.region, a.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+/** "Open 11 AM to 11 PM, every day" (or without "every day" when the club closes on some days). */
+export function hoursLine(s: { hoursText: string; hours: { days: string[] } }): string {
+  return `Open ${s.hoursText}${s.hours.days.length === 7 ? ", every day" : ""}`;
 }

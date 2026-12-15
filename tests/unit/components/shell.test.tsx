@@ -22,7 +22,7 @@ describe("page shell", () => {
     expect(book).toContain("Book a slot");
     expect(book).not.toContain("target=");
     const find = tag(h, "find");
-    expect(find).toContain("Find us · 5th Floor, Gold Mani Business Centre");
+    expect(find).toContain("Find us · 5th Floor, Gold Mani Business Center");
     expect(find).toContain(`href="${SEED.settings.mapsUrl.replace(/&/g, "&amp;")}"`);
   });
   it("renders five spots in order", () => {

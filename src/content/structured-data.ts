@@ -1,4 +1,5 @@
-import type { PriceItem, Settings, SiteEvent } from "./schema";
+import { BAITHAK } from "./baithak";
+import type { Settings, SiteEvent } from "./schema";
 
 function postalAddress(settings: Settings): object {
   const a = settings.address;
@@ -12,27 +13,18 @@ function postalAddress(settings: Settings): object {
   };
 }
 
-/** "₹300–₹650" over the non-null hourly rates, or null when there are none. */
-function priceRange(prices: PriceItem[]): string | null {
-  const rates = prices
-    .filter((p) => p.unit === "hour")
-    .flatMap((p) => [p.weekdayRate, p.weekendRate])
-    .filter((r): r is number => r !== null);
-  return rates.length ? `₹${Math.min(...rates)}–₹${Math.max(...rates)}` : null;
-}
-
-export function localBusinessJsonLd(settings: Settings, siteUrl: string, prices: PriceItem[]): object {
-  const range = priceRange(prices);
+/** The home page's LocalBusiness: name, address, phone and hours exactly as every page shows them. */
+export function localBusinessJsonLd(settings: Settings, siteUrl: string): object {
   return {
     "@context": "https://schema.org",
-    "@type": "EntertainmentBusiness",
+    "@type": "LocalBusiness",
     name: "Bisaat Club",
     url: siteUrl,
     telephone: settings.whatsapp,
     address: { ...postalAddress(settings), description: settings.address.landmark },
     hasMap: settings.mapsUrl,
     paymentAccepted: settings.paymentMethods.join(", "),
-    ...(range ? { priceRange: range } : {}),
+    priceRange: "₹₹",
     ...(settings.geo ? { geo: { "@type": "GeoCoordinates", ...settings.geo } } : {}),
     openingHoursSpecification: {
       "@type": "OpeningHoursSpecification",
@@ -41,9 +33,36 @@ export function localBusinessJsonLd(settings: Settings, siteUrl: string, prices:
       closes: settings.hours.closes,
     },
     sameAs: [
-      `https://www.instagram.com/${settings.instagram}`,
+      `https://instagram.com/${settings.instagram}`,
       ...(settings.businessProfileUrl ? [settings.businessProfileUrl] : []),
     ],
+  };
+}
+
+/** The first Bisaat Baithak, Thursday 17 December 2026, as an Event (the series repeats weekly). */
+export function baithakJsonLd(settings: Settings, siteUrl: string): object {
+  const base = siteUrl.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: BAITHAK.name,
+    description: "Our weekly game night. Come alone or bring friends. We'll find you a table and teach you the game.",
+    startDate: BAITHAK.firstStart,
+    endDate: BAITHAK.firstEnd,
+    eventSchedule: { "@type": "Schedule", repeatFrequency: "P1W", byDay: "https://schema.org/Thursday", startTime: "19:00", endTime: "22:00" },
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    maximumAttendeeCapacity: BAITHAK.seats,
+    location: { "@type": "Place", name: "Bisaat Club", address: postalAddress(settings) },
+    organizer: { "@type": "Organization", name: "Bisaat Club", url: base },
+    offers: {
+      "@type": "Offer",
+      price: BAITHAK.priceInr,
+      priceCurrency: "INR",
+      url: `https://wa.me/${settings.whatsapp.slice(1)}`,
+      availability: "https://schema.org/InStock",
+    },
+    url: `${base}/baithak`,
   };
 }
 

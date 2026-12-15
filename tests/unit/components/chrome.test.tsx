@@ -41,16 +41,14 @@ describe("header", () => {
 
 describe("menu", () => {
   const h = renderToStaticMarkup(<Menu settings={settings} />);
-  it("links all seven pages in menu order", () => {
+  it("links all eight pages in menu order", () => {
     const hrefs = [...h.matchAll(/href="\/([a-z-]+)"/g)].map((m) => m[1]);
     expect(hrefs).toEqual([...PAGE_SLUGS]);
   });
-  it("shows the full address, hours, a call link and WhatsApp", () => {
-    expect(h).toContain("5th Floor, Gold Mani Business Centre, Coles Road, Frazer Town, Bengaluru 560005");
-    expect(h).toContain(`Hours: ${settings.hoursText}`);
-    expect(h).toContain('href="tel:+919945205694"');
-    expect(h).toContain("Call +91 99452 05694");
-    expect(h).toContain('href="https://wa.me/919945205694"');
+  it("shows the same contact details as the footer", () => {
+    const foot = renderToStaticMarkup(<Footer settings={settings} />);
+    const contact = (html: string) => html.slice(html.indexOf("<address>"));
+    expect(contact(h).replace(/<\/section><\/dialog>$/, "")).toBe(contact(foot).replace(/<\/footer>$/, ""));
   });
   it("has a close button", () => {
     expect(h).toMatch(/<button[^>]*aria-label="Close menu"/);
@@ -59,20 +57,21 @@ describe("menu", () => {
 
 describe("footer", () => {
   const h = renderToStaticMarkup(<Footer settings={settings} />);
-  it("links home and all seven pages", () => {
+  it("links home and all eight pages", () => {
     expect(h).toContain('href="/"');
     for (const slug of PAGE_SLUGS) expect(h).toContain(`href="/${slug}"`);
   });
-  it("shows the address with landmark, hours, Instagram and WhatsApp", () => {
-    expect(h).toContain(settings.address.line1);
-    expect(h).toContain(settings.address.landmark);
-    expect(h).toContain(settings.hoursText);
-    expect(h).toContain('href="https://www.instagram.com/bisaatclub"');
-    expect(h).toContain('href="https://wa.me/919945205694"');
+  it("shows the name, exact address, directions and hours as text", () => {
+    expect(h).toContain("<b>Bisaat Club</b>");
+    expect(h).toContain("<span>5th Floor, Gold Mani Business Center, 39/1, Coles Road, Frazer Town, Bangalore, Karnataka 560005</span>");
+    expect(h).toContain("<span>Take the lift to the 4th floor, then one flight of stairs up.</span>");
+    expect(h).toContain("<span>Open 11 AM to 11 PM, every day</span>");
   });
-  it("shows the phone number as a call link", () => {
-    expect(h).toContain('href="tel:+919945205694"');
-    expect(h).toContain("Call +91 99452 05694");
+  it("has the phone as a call link, Book on WhatsApp, Get directions and Instagram", () => {
+    expect(h).toMatch(/<a[^>]*href="tel:\+919945205694"[^>]*>\+91 99452 05694<\/a>/);
+    expect(h).toMatch(/<a[^>]*href="https:\/\/wa\.me\/919945205694"[^>]*>Book on WhatsApp<\/a>/);
+    expect(h).toMatch(/<a[^>]*href="https:\/\/maps\.app\.goo\.gl\/CsqWQugs4k1pboaD9"[^>]*>Get directions<\/a>/);
+    expect(h).toMatch(/<a[^>]*href="https:\/\/instagram\.com\/bisaatclub"[^>]*>Instagram<\/a>/);
   });
 });
 

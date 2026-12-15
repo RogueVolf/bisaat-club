@@ -13,7 +13,7 @@ export function EventList({ events, settings }: { events: SiteEvent[]; settings:
     return (
       <p className="noevents">
         {`Nothing on the calendar yet. Follow `}
-        <a href={`https://www.instagram.com/${settings.instagram}`} target="_blank" rel="noopener">
+        <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noopener">
           {`@${settings.instagram}`}
         </a>
         {` for what's coming.`}

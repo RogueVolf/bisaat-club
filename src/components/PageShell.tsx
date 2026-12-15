@@ -6,10 +6,19 @@ import { PrefetchPages } from "./PrefetchPages";
 
 /**
  * Layout for the inner pages: ink header (logo links home), readable text on the sheet colour, booking, footer.
- * `cta={false}` leaves out the booking button (the booking pages have their own actions).
+ * `cta={false}` leaves out the booking button (the booking pages have their own actions); `cta` as a link replaces
+ * it (Bisaat Baithak books on WhatsApp).
  */
-export function PageShell({ settings, children, cta = true }: { settings: Settings; children: React.ReactNode; cta?: boolean }) {
-  const book = cta ? bookingCta(settings) : null;
+export function PageShell({
+  settings,
+  children,
+  cta = true,
+}: {
+  settings: Settings;
+  children: React.ReactNode;
+  cta?: boolean | { href: string; label: string; external: boolean };
+}) {
+  const book = cta === true ? bookingCta(settings) : cta || null;
   return (
     <div id="inner">
       <Header settings={settings} home={false} />

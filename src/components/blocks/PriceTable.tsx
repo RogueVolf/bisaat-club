@@ -2,10 +2,10 @@ import type { PriceItem } from "@/content/schema";
 
 type Day = "weekday" | "weekend";
 
-/** "₹300 an hour", "₹500 for 30 days"; sessions and free items show their note instead of a rate. */
+/** "₹300 an hour", "₹500 for 30 days"; sessions, offers, notes and free items show their note instead of a rate. */
 export function formatRate(p: PriceItem, day: Day): string {
   const rate = day === "weekday" ? p.weekdayRate : p.weekendRate;
-  if (p.unit === "session" || p.unit === "free" || rate === null) return p.note;
+  if (p.unit === "session" || p.unit === "free" || p.unit === "info" || rate === null) return p.note;
   return p.unit === "hour" ? `₹${rate} an hour` : `₹${rate} for ${p.unit}`;
 }
 

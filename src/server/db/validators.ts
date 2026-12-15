@@ -149,7 +149,7 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       item: str,
       weekdayRate: nullableInt,
       weekendRate: nullableInt,
-      unit: { enum: ["hour", "30 days", "session", "free"] },
+      unit: { enum: ["hour", "30 days", "session", "free", "info"] },
       note: str,
       order: int,
     },

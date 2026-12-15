@@ -9,7 +9,7 @@ const prose = SEED.pages.flatMap((p) => [
 ]);
 
 describe("seed page copy", () => {
-  it("has all seven slugs exactly once", () => {
+  it("has all eight slugs exactly once", () => {
     expect(SEED.pages.map((p) => p.slug).sort()).toEqual([...PAGE_SLUGS].sort());
   });
 

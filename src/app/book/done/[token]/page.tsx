@@ -39,7 +39,7 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
       .then((db) => getByToken(db, token))
       .catch(() => "down" as const),
   ]);
-  const { settings, prices } = content;
+  const { settings } = content;
   const wa = `https://wa.me/${settings.whatsapp.slice(1)}`;
 
   if (booking === "down") {
@@ -56,7 +56,7 @@ export default async function BookingDone({ params }: { params: Promise<{ token:
   }
   if (!booking) notFound();
 
-  const station = stationName(prices, booking.station);
+  const station = stationName(booking.station);
   return (
     <PageShell settings={settings} cta={false}>
       <p className="opens">Booking confirmed</p>

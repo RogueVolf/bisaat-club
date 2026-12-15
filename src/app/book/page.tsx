@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DecorHeading } from "@/components/Decor";
 import { PageShell } from "@/components/PageShell";
-import { bookableDates, startHours } from "@/booking/rules";
+import { bookableDates, startHours, STATIONS, stationPrice } from "@/booking/rules";
 import type { PriceItem, Settings } from "@/content/schema";
 import { mailConfigured } from "@/server/bookings/mailer";
 import { bookingOpen } from "@/server/bookings/open";
@@ -22,13 +22,13 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: "Bisaat Club", locale: "en_IN", title: TITLE, description: DESCRIPTION, url: "/book" },
 };
 
-/** The bookable stations with both rates, named by their price item ("PS5 couch station, up to 4 players"). */
+/** The bookable stations with both rates: names from STATIONS, rates from each station's price item. */
 function stationOptions(settings: Settings, prices: PriceItem[]): StationOption[] {
   return settings.booking.stations.flatMap((id) => {
-    const p = prices.find((x) => x.id === id);
+    const p = stationPrice(prices, id);
     if (!p || p.weekdayRate == null || p.weekendRate == null) return [];
-    const [name, ...rest] = p.item.split(",");
-    return [{ id, name: name.trim(), detail: rest.join(",").trim(), weekdayRate: p.weekdayRate, weekendRate: p.weekendRate }];
+    const { name, detail } = STATIONS[id];
+    return [{ id, name, detail, weekdayRate: p.weekdayRate, weekendRate: p.weekendRate }];
   });
 }
 

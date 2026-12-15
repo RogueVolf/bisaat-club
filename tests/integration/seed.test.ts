@@ -37,8 +37,8 @@ describe.skipIf(!uri)("seed (integration)", () => {
     const db = client.db(dbName);
     await seedDatabase(db, { ifEmpty: false });
     const counts = await seedDatabase(db, { ifEmpty: false });
-    expect(counts).toEqual({ settings: 1, zones: 6, prices: 6, pages: 7, events: 0 });
-    expect(await db.collection("zones").countDocuments()).toBe(6);
+    expect(counts).toEqual({ settings: 1, zones: 7, prices: 7, pages: 8, events: 1 });
+    expect(await db.collection("zones").countDocuments()).toBe(7);
   });
 
   it("--if-empty upgrades a database seeded before openLabel and postalCode existed, keeping edits", async () => {
@@ -86,7 +86,8 @@ describe.skipIf(!uri)("seed (integration)", () => {
       await db.collection("settings").insertOne({ _id: "site", ...s1, address: a1 } as never);
       // Phase 1 zones held the phase 1 poses, not today's seed poses.
       const P1 = PHASE1_POSES;
-      const zoneDocs = SEED.zones.map((z) => {
+      // Phase 1 had no Bisaat Baithak stop.
+      const zoneDocs = SEED.zones.filter((z) => z.id in P1).map((z) => {
         const { pageSlug: _ps, ...rest } = z;
         void _ps;
         return { _id: z.id, ...rest, ...P1[z.id] };
@@ -97,9 +98,10 @@ describe.skipIf(!uri)("seed (integration)", () => {
       await db.collection("prices").insertMany(SEED.prices.map((p) => ({ _id: p.id, ...p })) as never[]);
 
       const counts = await seedDatabase(db, { ifEmpty: true });
-      expect(counts).toEqual({ settings: 1, zones: 6, prices: 6, pages: 7, events: 0 });
-      expect(await db.collection("pages").countDocuments()).toBe(7);
-      expect(await db.collection("events").countDocuments()).toBe(0);
+      // --if-empty leaves the non-empty zones alone (npm run content:update adds the Baithak stop).
+      expect(counts).toEqual({ settings: 1, zones: 6, prices: 7, pages: 8, events: 1 });
+      expect(await db.collection("pages").countDocuments()).toBe(8);
+      expect(await db.collection("events").countDocuments()).toBe(1);
 
       const site = await db.collection("settings").findOne({ _id: "site" as never });
       expect(site?.paymentMethods).toEqual(SEED.settings.paymentMethods);
@@ -123,7 +125,7 @@ describe.skipIf(!uri)("seed (integration)", () => {
       expect([race.cam, race.yaw, race.pitch, race.at]).toEqual([[9, 9], P1.race.yaw, P1.race.pitch, P1.race.at]);
       // Unedited zones get the (current) seed poses and pageSlug.
       let moved = 0;
-      for (const z of SEED.zones.filter((z) => z.id !== "race")) {
+      for (const z of SEED.zones.filter((z) => z.id !== "race" && z.id in P1)) {
         const d = byId(z.id);
         expect([d.cam, d.yaw, d.pitch, d.at]).toEqual([z.cam, z.yaw, z.pitch, z.at]);
         expect(d.pageSlug).toBe(z.pageSlug);

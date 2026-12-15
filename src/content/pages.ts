@@ -2,7 +2,7 @@
 
 /** Page slugs in the global menu order. */
 export const PAGE_SLUGS = [
-  "whats-here", "sim-racing", "third-space", "prices", "library", "events", "visit",
+  "whats-here", "sim-racing", "third-space", "prices", "library", "baithak", "events", "visit",
 ] as const;
 export type PageSlug = (typeof PAGE_SLUGS)[number];
 
@@ -12,6 +12,7 @@ export const PAGE_LINKS: { slug: PageSlug; label: string }[] = [
   { slug: "third-space", label: "Third space" },
   { slug: "prices", label: "Prices" },
   { slug: "library", label: "Library" },
+  { slug: "baithak", label: "Baithak" },
   { slug: "events", label: "Events" },
   { slug: "visit", label: "Visit" },
 ];

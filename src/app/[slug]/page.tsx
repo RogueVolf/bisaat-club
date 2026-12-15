@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { BaithakDetails } from "@/components/blocks/BaithakDetails";
 import { EventList } from "@/components/blocks/EventList";
 import { Faq } from "@/components/blocks/Faq";
 import { HoursAndAddress } from "@/components/blocks/HoursAndAddress";
@@ -11,7 +12,7 @@ import { ZoneList } from "@/components/blocks/ZoneList";
 import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
-import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
+import { baithakJsonLd, breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
@@ -51,7 +52,8 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
   const { settings, prices } = content;
   switch (slug) {
     case "sim-racing":
-      return <PriceTable prices={prices} ids={["ps5-sim", "xbox-sim"]} />;
+      // "sim-rig" holds both rigs; older content has a price per rig
+      return <PriceTable prices={prices} ids={["sim-rig", "ps5-sim", "xbox-sim"]} />;
     case "third-space":
       return (
         <>
@@ -65,6 +67,8 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
       return <PriceTable prices={prices} paymentMethods={settings.paymentMethods} />;
     case "library":
       return <PriceTable prices={prices} ids={["library"]} />;
+    case "baithak":
+      return null;
     case "events":
       return <EventList events={upcomingEvents(content.events, now)} settings={settings} />;
     case "visit":
@@ -85,15 +89,18 @@ export default async function InnerPage({ params }: Props) {
   const jsonLd: object[] = [
     breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: label, path: `/${slug}` }], base.origin),
     ...(slug === "events" ? upcomingEvents(content.events, now).map((e) => eventJsonLd(e, settings, base.origin)) : []),
-    ...(slug === "visit" ? [localBusinessJsonLd(settings, base.origin, content.prices)] : []),
+    ...(slug === "visit" ? [localBusinessJsonLd(settings, base.origin)] : []),
+    ...(slug === "baithak" ? [baithakJsonLd(settings, base.origin)] : []),
   ];
+  const whatsapp = { href: `https://wa.me/${settings.whatsapp.slice(1)}`, label: "Book on WhatsApp", external: true };
   return (
-    <PageShell settings={settings}>
+    <PageShell settings={settings} cta={slug === "baithak" ? whatsapp : true}>
       {jsonLd.map((obj, i) => (
         <script key={i} type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: serializeJsonLd(obj) }} />
       ))}
       <h1>{page.heading}</h1>
       <OpensLine settings={settings} now={now} />
+      {slug === "baithak" ? <BaithakDetails /> : null}
       <Prose text={page.intro} />
       <Blocks slug={slug} content={content} now={now} />
       {page.sections.map((s, i) => (

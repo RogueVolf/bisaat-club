@@ -42,7 +42,7 @@ class NoAddress extends Error {}
 
 async function compose(db: Db, b: BookingView, kind: EmailKind): Promise<MailMessage> {
   const { content } = await getSiteContent();
-  const { settings, prices } = content;
+  const { settings } = content;
   const base = await siteUrl();
   let to: string;
   let mail: EmailContent;
@@ -51,17 +51,17 @@ async function compose(db: Db, b: BookingView, kind: EmailKind): Promise<MailMes
     to = ownerAddress();
     mail =
       b.status === "expired"
-        ? latePaymentOwnerEmail(b, settings, prices)
-        : ownerEmail(b, settings, new URL("/admin", base).toString(), prices);
+        ? latePaymentOwnerEmail(b, settings)
+        : ownerEmail(b, settings, new URL("/admin", base).toString());
     attachments = await screenshotAttachment(b);
   } else {
     const email = b.customer.email;
     if (!email || !EMAIL.test(email)) throw new NoAddress();
     to = email;
-    if (kind === "reminder") mail = reminderEmail(b, settings, prices);
+    if (kind === "reminder") mail = reminderEmail(b, settings);
     else {
       const token = await getToken(db, b.id);
-      mail = confirmationEmail(b, settings, new URL(token ? `/book/done/${token}` : "/book", base).toString(), prices);
+      mail = confirmationEmail(b, settings, new URL(token ? `/book/done/${token}` : "/book", base).toString());
     }
   }
   return { to, ...mail, attachments };

@@ -10,33 +10,34 @@ export const SEED: SiteContent = {
       days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     },
     hoursText: "11 AM to 11 PM",
-    openLabel: "Open today",
+    openLabel: "Now open",
     address: {
-      line1: "5th Floor, Gold Mani Business Centre",
-      street: "Coles Road",
+      line1: "5th Floor, Gold Mani Business Center",
+      street: "39/1, Coles Road",
       locality: "Frazer Town",
-      city: "Bengaluru",
+      city: "Bangalore",
       region: "Karnataka",
       postalCode: "560005",
-      landmark: "Near Kunafa World, at the junction of Coles Road and Cleveland Road",
+      // Shown as "Directions" on the site
+      landmark: "Take the lift to the 4th floor, then one flight of stairs up.",
       country: "IN",
     },
-    shortAddress: "5th Floor, Gold Mani Business Centre",
+    shortAddress: "5th Floor, Gold Mani Business Center",
     whatsapp: "+919945205694",
     instagram: "bisaatclub",
     bookingUrl: "/book",
     bookingLabel: "Book a slot",
     booking: DEFAULT_BOOKING,
-    mapsUrl:
-      "https://www.google.com/maps/search/?api=1&query=Gold+Mani+Business+Centre+Coles+Road+Frazer+Town+Bangalore",
+    mapsUrl: "https://maps.app.goo.gl/CsqWQugs4k1pboaD9",
     paymentMethods: ["Cash", "UPI"],
     houseRules: ["No laptops", "No smoking", "No alcohol", "No outside food", "Keep the space pleasant for everyone"],
+    geo: { latitude: 12.9954352, longitude: 77.6142372 },
   },
   zones: [
     {
       id: "door", order: 0, spotLabel: null,
-      kicker: "A third space in Frazer Town", title: "Play. Read. Stay.",
-      body: "PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM. One rule: no laptops.",
+      kicker: "Stay as long as you like", title: "Play. Read. Stay.",
+      body: "PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM, every day. One rule: no laptops.",
       price: "",
       cam: [5.43, 7.25], yaw: 30, pitch: -8, at: null,
     },
@@ -51,21 +52,29 @@ export const SEED: SiteContent = {
     {
       id: "race", order: 2, spotLabel: "Sim rigs",
       kicker: "Against the far wall", title: "Sim racing",
-      body: "Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.",
-      price: "₹500 to ₹650 an hour",
+      body: "Two F1-style cockpits, same price: PS5 with a Thrustmaster T248R, Xbox with a Logitech G920. Gran Turismo 7 and F1 25.",
+      price: "₹500 an hour on weekdays, ₹650 on weekends",
       cam: [6.08, 5.3], yaw: 0, pitch: -8, at: [6.03, 1.3, 1.2],
       pageSlug: "sim-racing",
     },
     {
       id: "games", order: 3, spotLabel: "Board games",
-      kicker: "In the middle of the room", title: "Board games and chai",
-      body: "The chill zone. Pick a table, open a box, lose track of the afternoon.",
-      price: "₹500 for 30 days. Free if you book gaming.",
+      kicker: "In the middle of the room", title: "Board games",
+      body: "The chill zone. Pick a table, open a box, lose track of the afternoon. Coffee and canned drinks at the counter.",
+      price: "₹500 for 30 days of board games",
       cam: [6.55, 5.84], yaw: 62, pitch: -14, at: [9.66, 1.0, 4.06],
       pageSlug: "third-space",
     },
     {
-      id: "lib", order: 4, spotLabel: "Reading room",
+      id: "baithak", order: 4, spotLabel: null,
+      kicker: "Every Thursday, 7 PM to 10 PM", title: "Bisaat Baithak",
+      body: "Our weekly game night. Come alone or bring friends. We'll find you a table and teach you the game. The first one is Thursday 17 December 2026.",
+      price: "₹250 per person, with board games and a canned drink",
+      cam: [6.55, 5.84], yaw: 62, pitch: -14, at: null,
+      pageSlug: "baithak",
+    },
+    {
+      id: "lib", order: 5, spotLabel: "Reading room",
       kicker: "By the long windows", title: "Reading room",
       body: "A bookshelf at each end and reading lamps on the tables. 500+ books, run by Safar-e-Siyahi. Borrow one or read it here.",
       price: "Always free",
@@ -73,7 +82,7 @@ export const SEED: SiteContent = {
       pageSlug: "library",
     },
     {
-      id: "desk", order: 5, spotLabel: "Reception",
+      id: "desk", order: 6, spotLabel: "Reception",
       kicker: "Reception, by the door", title: "Start here.",
       body: "Walk up, pick a zone, stay as long as you like. Or book ahead on WhatsApp.",
       price: "",
@@ -82,14 +91,26 @@ export const SEED: SiteContent = {
     },
   ],
   prices: [
-    { id: "ps5-couch", item: "PS5 couch station, up to 4 players", weekdayRate: 300, weekendRate: 500, unit: "hour", note: "", order: 0 },
-    { id: "ps5-sim", item: "PS5 sim rig", weekdayRate: 500, weekendRate: 650, unit: "hour", note: "", order: 1 },
-    { id: "xbox-sim", item: "Xbox sim rig", weekdayRate: 500, weekendRate: 650, unit: "hour", note: "", order: 2 },
-    { id: "chill-pass", item: "Chill-zone pass", weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "Free for anyone who books gaming", order: 3 },
-    { id: "student-hour", item: "Student Hour", weekdayRate: null, weekendRate: null, unit: "session", note: "30% off, weekdays 11 AM to 4 PM", order: 4 },
-    { id: "library", item: "Library", weekdayRate: null, weekendRate: null, unit: "free", note: "Always free; 500+ books, run by Safar-e-Siyahi (safaresiyahi.in)", order: 5 },
+    { id: "ps5-couch", item: "PS5 couch, up to 4 players", weekdayRate: 300, weekendRate: 500, unit: "hour", note: "One price for the whole couch", order: 0 },
+    { id: "sim-rig", item: "Sim racing rig", weekdayRate: 500, weekendRate: 650, unit: "hour", note: "Two rigs, same price: PS5 with Thrustmaster T248R, Xbox with Logitech G920", order: 1 },
+    { id: "play-longer", item: "Play longer, pay less", weekdayRate: null, weekendRate: null, unit: "info", note: "5% off every hour after the first, when you keep playing without a break", order: 2 },
+    { id: "student-hour", item: "Student Hour", weekdayRate: null, weekendRate: null, unit: "session", note: "30% off on weekdays, 11 AM to 4 PM, with a valid student ID", order: 3 },
+    { id: "chill-pass", item: "Chill-zone pass", weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "30 days of board games, for everyone", order: 4 },
+    { id: "library", item: "Safar-e-Siyahi library", weekdayRate: null, weekendRate: null, unit: "free", note: "500+ books, free to read here or borrow", order: 5 },
+    { id: "drinks", item: "Coffee and canned drinks", weekdayRate: null, weekendRate: null, unit: "info", note: "Available at the club", order: 6 },
   ],
-  events: [],
+  events: [
+    {
+      id: "baithak-2026-12-17",
+      title: "Bisaat Baithak: weekly game night",
+      startsAt: "2026-12-17T19:00:00+05:30",
+      endsAt: "2026-12-17T22:00:00+05:30",
+      description: "The first Bisaat Baithak. Come alone or bring friends. We'll find you a table and teach you the game. 20 seats.",
+      price: "₹250 per person, with board games and a canned drink",
+      bookingUrl: "https://wa.me/919945205694",
+      published: true,
+    },
+  ],
   pages: [
     {
       slug: "whats-here",
@@ -104,11 +125,15 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Sim racing",
-          body: "Two F1-style cockpits, one on PS5 and one on Xbox, with Gran Turismo 7 and F1 25. Read more on the sim racing page.",
+          body: "Two F1-style cockpits at the same price: one on PS5 with a Thrustmaster T248R wheel, one on Xbox with a Logitech G920. Gran Turismo 7 and F1 25. Read more on the sim racing page.",
         },
         {
-          heading: "Board games and chai",
-          body: "The chill zone is the middle of the room. Pick a table, open a box and lose track of the afternoon.",
+          heading: "Board games",
+          body: "The chill zone is the middle of the room. Pick a table, open a box and lose track of the afternoon. Coffee and canned drinks are at the counter.",
+        },
+        {
+          heading: "Bisaat Baithak",
+          body: "Our weekly game night, every Thursday evening. The Baithak page has the times and the games.",
         },
         {
           heading: "Reading room",
@@ -123,13 +148,13 @@ export const SEED: SiteContent = {
     {
       slug: "sim-racing",
       title: "Sim racing in Bangalore: F1 simulator rigs in Frazer Town",
-      description: "Two F1-style racing simulator cockpits in Frazer Town, Bangalore: one PS5, one Xbox. Gran Turismo 7 and F1 25. Book a rig by the hour.",
+      description: "Two F1-style racing simulator cockpits in Frazer Town, Bangalore: PS5 with a Thrustmaster T248R, Xbox with a Logitech G920. Book a rig by the hour.",
       heading: "Sim racing in Bangalore",
-      intro: "Two F1-style cockpits on the far wall of the club, one running on PS5 and one on Xbox. Come for a quick lap or a long session with friends.",
+      intro: "Two F1-style cockpits on the far wall of the club, one running on PS5 and one on Xbox. Both cost the same. Come for a quick lap or a long session with friends.",
       sections: [
         {
           heading: "The rigs",
-          body: "There is one cockpit on PS5 and one on Xbox. Take whichever suits the game you want.",
+          body: "One cockpit runs on PS5 with a Thrustmaster T248R wheel, the other on Xbox with a Logitech G920. Take whichever suits the game you want.",
         },
         {
           heading: "The games",
@@ -137,7 +162,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Prices and booking",
-          body: "Rigs are charged by the hour, with weekday and weekend rates. The prices above show both rates for the PS5 and Xbox rigs. To fix a time, book ahead with the button below.",
+          body: "Both rigs cost the same, by the hour, with the weekday and weekend rates above. Keep playing without a break and every hour after the first is 5% off. To fix a time, book ahead with the button below.",
         },
       ],
     },
@@ -158,7 +183,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Board games and the chill-zone pass",
-          body: "The chill zone is where the board games live. A chill-zone pass covers 30 days, and it is free for anyone who books gaming. The prices above have the details.",
+          body: "The chill zone is where the board games live. A chill-zone pass covers 30 days of board games, and the price is in the list above. On Thursdays, Bisaat Baithak is our game night.",
         },
         {
           heading: "A library on the floor",
@@ -169,21 +194,33 @@ export const SEED: SiteContent = {
     {
       slug: "prices",
       title: "Prices: PS5, sim racing and board games in Bangalore",
-      description: "Bisaat Club price list: PS5 per hour, sim racing rigs, the chill-zone pass, Student Hour and a free library. Weekday and weekend rates, Frazer Town.",
+      description: "Bisaat Club prices: PS5 couch ₹300/₹500 an hour, sim racing rigs ₹500/₹650, the ₹500 chill-zone pass, Student Hour and a free library. Frazer Town.",
       heading: "Prices",
-      intro: "Hourly rates for gaming, with weekday and weekend rates. The full list is below, straight from the club.",
+      intro: "Gaming is charged by the hour, with weekday and weekend rates. The full list is below.",
       sections: [
         {
-          heading: "How it works",
-          body: "Gaming is charged by the hour. Weekday and weekend rates can differ, and the list above shows both side by side.",
+          heading: "Per hour",
+          body: "The PS5 couch takes up to 4 players, for one price for the whole couch.\n\nThere are two sim racing rigs, PS5 with a Thrustmaster T248R and Xbox with a Logitech G920, and both cost the same.",
         },
         {
-          heading: "Student Hour and the chill-zone pass",
-          body: "Students get a discount during Student Hour, and the chill-zone pass is free for anyone who books gaming. The notes beside each item in the list have the details.",
+          heading: "Offers",
+          body: "Play longer, pay less: 5% off every hour after the first, when you keep playing without a break.\n\nStudent Hour: 30% off on weekday afternoons, with a valid student ID. The hours are in the list above.",
         },
         {
-          heading: "The library is free",
-          body: "Reading is always free. The ways to pay are listed under the prices above.",
+          heading: "Board games",
+          body: "The chill-zone pass covers 30 days of board games, at the price in the list above.",
+        },
+        {
+          heading: "Library",
+          body: "The Safar-e-Siyahi library has 500+ books, free to read here or borrow.",
+        },
+        {
+          heading: "Food and drink",
+          body: "Coffee and canned drinks are available at the club.",
+        },
+        {
+          heading: "Payment",
+          body: "We accept cash and UPI.",
         },
       ],
     },
@@ -205,6 +242,19 @@ export const SEED: SiteContent = {
       ],
     },
     {
+      slug: "baithak",
+      title: "Bisaat Baithak: weekly board game night in Frazer Town",
+      description: "Bisaat Baithak, our weekly game night: every Thursday, 7 PM to 10 PM, in Frazer Town, Bangalore. ₹250 per person with board games and a drink. 20 seats.",
+      heading: "Bisaat Baithak",
+      intro: "A night of board games at the club, every week, with new people at every table.",
+      sections: [
+        {
+          heading: "The games",
+          body: "Catan, Azul, Dominion, Codenames, Skull, Taboo, UNO No Mercy, Battleship, Cashflow, Chess, Pachisi, Ashta Chamma and more.",
+        },
+      ],
+    },
+    {
       slug: "events",
       title: "Events at Bisaat Club in Frazer Town, Bangalore",
       description: "Upcoming events at Bisaat Club in Frazer Town, Bangalore, posted here and on Instagram.",
@@ -220,13 +270,13 @@ export const SEED: SiteContent = {
     {
       slug: "visit",
       title: "Visit Bisaat Club: address, hours and how to get here",
-      description: "How to reach Bisaat Club in Frazer Town, Bangalore: address, landmark, hours, parking, payment and house rules. Walk-ins welcome.",
+      description: "How to reach Bisaat Club on Coles Road, Frazer Town, Bangalore: address, directions, hours, parking, payment and house rules. Walk-ins welcome.",
       heading: "Visit Bisaat Club",
       intro: "We are in Frazer Town, Bangalore, and the full address is further down this page. Walk-ins are welcome, and the details below should get you through the door.",
       sections: [
         {
           heading: "Getting here",
-          body: "Look for the landmark listed with the address below. There is street parking only, and none in the building.",
+          body: "The full address and a directions button are below. There is street parking only, and none in the building.",
         },
         {
           heading: "Getting up",
@@ -252,7 +302,7 @@ export const SEED: SiteContent = {
         },
         {
           question: "Can I bring my own food?",
-          answer: "No outside food, please. We sell packaged food and drinks at the club.",
+          answer: "No outside food, please. Coffee and canned drinks are available at the club.",
         },
         {
           question: "Where do I park?",

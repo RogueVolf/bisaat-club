@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatHour, istHourNow, istToday, unitsOf } from "@/booking/rules";
 import { formatPhone, stationName } from "@/content/format";
-import type { PriceItem, StationId } from "@/content/schema";
+import type { StationId } from "@/content/schema";
 import { requireAdmin } from "@/server/admin/session";
 import { formatDate, formatRange } from "@/server/bookings/emails";
 import { listDay, type BookingFlag, type BookingView, type EmailKind, type EmailState } from "@/server/bookings/repository";
@@ -43,8 +43,8 @@ const IST = new Intl.DateTimeFormat("en-IN", {
 const when = (d: Date) => IST.format(d).replace(/\b(am|pm)\b/, (s) => s.toUpperCase());
 
 /** "PS5 sim rig" from the price item "PS5 sim rig, up to 2 players". */
-function stationNames(prices: PriceItem[], ids: StationId[]): Record<string, string> {
-  return Object.fromEntries(ids.map((id) => [id, stationName(prices, id)]));
+function stationNames(ids: StationId[]): Record<string, string> {
+  return Object.fromEntries(ids.map((id) => [id, stationName(id)]));
 }
 
 const STATUS: Record<BookingView["status"], string> = {
@@ -110,9 +110,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const now = Date.now();
   const today = istToday(now);
   const date = validDate(sp.date) ? sp.date : today;
-  const { settings, prices } = (await getSiteContent()).content;
+  const { settings } = (await getSiteContent()).content;
   const { firstHour, lastHour, stations } = settings.booking;
-  const names = stationNames(prices, stations);
+  const names = stationNames(stations);
   const hours = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i);
 
   let bookings: BookingView[] | null;

@@ -34,7 +34,7 @@ test("with the bookings database unreachable /book offers WhatsApp instead", asy
   expect(res!.status()).toBe(200);
   await expect(page.locator("h1")).toHaveText("Book a slot");
   await expect(page.getByText("Online booking is unavailable right now")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+/);
+  await expect(page.locator("#page").getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+/);
   await expect(page.getByRole("radio")).toHaveCount(0);
 });
 

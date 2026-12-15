@@ -30,7 +30,7 @@ export default async function Home() {
       <script
         type="application/ld+json"
         nonce={nonce}
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(localBusinessJsonLd(content.settings, base.origin, content.prices)) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(localBusinessJsonLd(content.settings, base.origin)) }}
       />
       <Stage content={content} />
     </>

@@ -103,7 +103,7 @@ export const PriceItemSchema = z
     item: z.string(),
     weekdayRate: z.number().int().nullable(),
     weekendRate: z.number().int().nullable(),
-    unit: z.enum(["hour", "30 days", "session", "free"]),
+    unit: z.enum(["hour", "30 days", "session", "free", "info"]),
     note: z.string(),
     order: z.number().int().min(0),
   })

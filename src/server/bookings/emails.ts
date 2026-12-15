@@ -1,10 +1,9 @@
-import type { PriceItem, Settings } from "@/content/schema";
+import type { Settings } from "@/content/schema";
 import { formatHour } from "@/booking/rules";
-import { stationName } from "@/content/format";
+import { fullAddress, stationName } from "@/content/format";
 import type { BookingFlag, BookingView } from "./repository";
 
 // Templates only: no I/O. Each returns { subject, text, html }; every piece of user text is escaped in the HTML.
-// `prices` is the last parameter so the station's label (the price item's `item` text) can be shown.
 
 export type EmailContent = { subject: string; text: string; html: string };
 
@@ -32,13 +31,12 @@ export function formatRange(hours: number[]): string {
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-function stationLabel(b: BookingView, prices: PriceItem[]): string {
-  return stationName(prices, b.station);
+function stationLabel(b: BookingView): string {
+  return stationName(b.station);
 }
 
 function addressLines(s: Settings): string {
-  const a = s.address;
-  return [a.line1, a.street, a.locality, `${a.city}${a.postalCode ? ` ${a.postalCode}` : ""}`].filter(Boolean).join(", ");
+  return fullAddress(s.address);
 }
 
 const whatsappLink = (s: Settings) => `https://wa.me/${s.whatsapp.replace(/\D/g, "")}`;
@@ -59,20 +57,20 @@ function render(intro: string, rows: Row[], extra: string[], links: { text: stri
   return { text, html };
 }
 
-function slotRows(b: BookingView, prices: PriceItem[]): Row[] {
+function slotRows(b: BookingView): Row[] {
   return [
     ["Booking", b.ref],
-    ["Station", stationLabel(b, prices)],
+    ["Station", stationLabel(b)],
     ["Day", formatDate(b.date)],
     ["Time", formatRange(b.hours)],
     ["Amount", rupees(b.amount)],
   ];
 }
 
-export function confirmationEmail(b: BookingView, settings: Settings, doneUrl: string, prices: PriceItem[]): EmailContent {
-  const label = stationLabel(b, prices);
+export function confirmationEmail(b: BookingView, settings: Settings, doneUrl: string): EmailContent {
+  const label = stationLabel(b);
   const name = b.customer.name.trim().split(/\s+/)[0] || "there";
-  const rows = slotRows(b, prices);
+  const rows = slotRows(b);
   if (b.upiRef) rows.push(["Transaction ID", b.upiRef]);
   rows.push(["Address", addressLines(settings)]);
   const { text, html } = render(
@@ -88,8 +86,8 @@ export function confirmationEmail(b: BookingView, settings: Settings, doneUrl: s
   return { subject: `Booked: ${label}, ${formatDate(b.date)}, ${formatRange(b.hours)} (${b.ref})`, text, html };
 }
 
-export function reminderEmail(b: BookingView, settings: Settings, prices: PriceItem[]): EmailContent {
-  const label = stationLabel(b, prices);
+export function reminderEmail(b: BookingView, settings: Settings): EmailContent {
+  const label = stationLabel(b);
   const start = formatHour(Math.min(...b.hours));
   const { text, html } = render(
     `Your ${label} slot starts at ${start}.`,
@@ -111,8 +109,8 @@ const FLAG_TEXT: Record<BookingFlag, string> = {
   "no-screenshot": "No screenshot is stored",
 };
 
-function ownerRows(b: BookingView, prices: PriceItem[]): Row[] {
-  const rows = slotRows(b, prices);
+function ownerRows(b: BookingView): Row[] {
+  const rows = slotRows(b);
   rows.push(
     ["Name", b.customer.name],
     ["Phone", b.customer.phone ?? "-"],
@@ -124,27 +122,27 @@ function ownerRows(b: BookingView, prices: PriceItem[]): Row[] {
 }
 
 /** The caller attaches the screenshot. */
-export function ownerEmail(b: BookingView, settings: Settings, adminUrl: string, prices: PriceItem[]): EmailContent {
+export function ownerEmail(b: BookingView, settings: Settings, adminUrl: string): EmailContent {
   void settings;
   const { text, html } = render(
     `New booking ${b.ref}.`,
-    ownerRows(b, prices),
+    ownerRows(b),
     ["The payment screenshot is attached."],
     [{ text: "Open admin", url: adminUrl }],
   );
   return {
-    subject: `New booking ${b.ref} · ${stationLabel(b, prices)} · ${formatDate(b.date)} ${formatRange(b.hours)} · ${rupees(b.amount)}`,
+    subject: `New booking ${b.ref} · ${stationLabel(b)} · ${formatDate(b.date)} ${formatRange(b.hours)} · ${rupees(b.amount)}`,
     text,
     html,
   };
 }
 
 /** The customer paid after their hold lapsed and the hours were gone: the owner refunds. */
-export function latePaymentOwnerEmail(b: BookingView, settings: Settings, prices: PriceItem[]): EmailContent {
+export function latePaymentOwnerEmail(b: BookingView, settings: Settings): EmailContent {
   void settings;
   const { text, html } = render(
     `A late payment needs a refund: the hours for ${b.ref} were taken before the customer paid.`,
-    ownerRows(b, prices),
+    ownerRows(b),
     ["The customer was told to WhatsApp the club. The payment screenshot is attached."],
   );
   return { subject: `Refund needed: late payment for ${b.ref} · ${rupees(b.amount)}`, text, html };

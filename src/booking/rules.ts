@@ -64,9 +64,28 @@ export function validateSelection(settings: Settings, sel: Selection, now: numbe
   return { ok: true, hours: Array.from({ length: sel.hours }, (_, i) => sel.start + i) };
 }
 
+/**
+ * The bookable stations: their names, and the price items that hold their rates, in order of preference. Both sim
+ * rigs share the "sim-rig" price; "ps5-sim" and "xbox-sim" are the older separate items, used if "sim-rig" is absent.
+ */
+export const STATIONS: Record<StationId, { name: string; detail: string; priceIds: string[] }> = {
+  "ps5-couch": { name: "PS5 couch station", detail: "up to 4 players", priceIds: ["ps5-couch"] },
+  "ps5-sim": { name: "PS5 sim rig", detail: "Thrustmaster T248R wheel", priceIds: ["sim-rig", "ps5-sim"] },
+  "xbox-sim": { name: "Xbox sim rig", detail: "Logitech G920 wheel", priceIds: ["sim-rig", "xbox-sim"] },
+};
+
+/** The price item that holds a station's rates, or undefined. */
+export function stationPrice(prices: PriceItem[], station: StationId): PriceItem | undefined {
+  for (const id of STATIONS[station]?.priceIds ?? [station]) {
+    const item = prices.find((p) => p.id === id);
+    if (item) return item;
+  }
+  return undefined;
+}
+
 /** Weekday or weekend hourly rate times hours, in rupees. */
 export function priceFor(prices: PriceItem[], station: StationId, date: string, hourCount: number): number {
-  const item = prices.find((p) => p.id === station);
+  const item = stationPrice(prices, station);
   const rate = item ? (isWeekend(date) ? item.weekendRate : item.weekdayRate) : null;
   if (rate == null) throw new Error(`No rate for ${station}`);
   return rate * hourCount;

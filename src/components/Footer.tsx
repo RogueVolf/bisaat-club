@@ -1,12 +1,10 @@
 import Link from "next/link";
 import type { Settings } from "@/content/schema";
-import { formatPhone, fullAddress } from "@/content/format";
 import { PAGE_LINKS } from "@/content/pages";
+import { ContactDetails } from "./ContactDetails";
 import { PendingPage } from "./PendingPage";
 
 export function Footer({ settings }: { settings: Settings }) {
-  const { address: a } = settings;
-  const place = fullAddress(a);
   return (
     <footer id="foot">
       <nav aria-label="All pages">
@@ -24,21 +22,7 @@ export function Footer({ settings }: { settings: Settings }) {
           ))}
         </ul>
       </nav>
-      <address>
-        <b>Bisaat Club</b>
-        <span>{place}</span>
-        <span>{a.landmark}</span>
-        <span>{`Hours: ${settings.hoursText}`}</span>
-      </address>
-      <p id="social">
-        <a href={`tel:${settings.whatsapp}`}>{`Call ${formatPhone(settings.whatsapp)}`}</a>
-        <a href={`https://www.instagram.com/${settings.instagram}`} target="_blank" rel="noopener">
-          Instagram
-        </a>
-        <a href={`https://wa.me/${settings.whatsapp.slice(1)}`} target="_blank" rel="noopener">
-          WhatsApp
-        </a>
-      </p>
+      <ContactDetails settings={settings} />
     </footer>
   );
 }

@@ -35,7 +35,9 @@ html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
   html[data-zone="race"][data-mode="day"] #view::before{background-image:url(/posters/race-day-portrait.webp)}
   html[data-zone="race"][data-mode="night"] #view::before{background-image:url(/posters/race-night-portrait.webp)}
   html[data-zone="games"][data-mode="day"] #view::before{background-image:url(/posters/games-day-portrait.webp)}
+  html[data-zone="baithak"][data-mode="day"] #view::before{background-image:url(/posters/baithak-day-portrait.webp)}
   html[data-zone="games"][data-mode="night"] #view::before{background-image:url(/posters/games-night-portrait.webp)}
+  html[data-zone="baithak"][data-mode="night"] #view::before{background-image:url(/posters/baithak-night-portrait.webp)}
   html[data-zone="lib"][data-mode="day"] #view::before{background-image:url(/posters/lib-day-portrait.webp)}
   html[data-zone="lib"][data-mode="night"] #view::before{background-image:url(/posters/lib-night-portrait.webp)}
   html[data-zone="desk"][data-mode="day"] #view::before{background-image:url(/posters/desk-day-portrait.webp)}
@@ -51,7 +53,9 @@ html[data-mode="day"] #moon,html[data-mode="night"] #sun{display:none}
   html[data-zone="race"][data-mode="day"] #view::before{background-image:url(/posters/race-day-landscape.webp)}
   html[data-zone="race"][data-mode="night"] #view::before{background-image:url(/posters/race-night-landscape.webp)}
   html[data-zone="games"][data-mode="day"] #view::before{background-image:url(/posters/games-day-landscape.webp)}
+  html[data-zone="baithak"][data-mode="day"] #view::before{background-image:url(/posters/baithak-day-landscape.webp)}
   html[data-zone="games"][data-mode="night"] #view::before{background-image:url(/posters/games-night-landscape.webp)}
+  html[data-zone="baithak"][data-mode="night"] #view::before{background-image:url(/posters/baithak-night-landscape.webp)}
   html[data-zone="lib"][data-mode="day"] #view::before{background-image:url(/posters/lib-day-landscape.webp)}
   html[data-zone="lib"][data-mode="night"] #view::before{background-image:url(/posters/lib-night-landscape.webp)}
   html[data-zone="desk"][data-mode="day"] #view::before{background-image:url(/posters/desk-day-landscape.webp)}
@@ -126,10 +130,16 @@ html,body{overscroll-behavior:none}
 #menu li+li{border-top:1px solid rgba(243,235,221,.14)}
 #menu a{display:flex;align-items:center;min-height:60px;font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--cream);text-decoration:none;-webkit-tap-highlight-color:transparent}
 #menucontact{max-width:560px;margin:24px auto 0;padding-top:16px;border-top:1px solid rgba(243,235,221,.3)}
-#menucontact address{display:flex;flex-direction:column;gap:4px;font-style:normal;font-size:15px;line-height:1.45;color:rgba(243,235,221,.8)}
-#menucontact address a{display:block;min-height:0;padding:10px 0;margin:-10px 0 0;font-size:16px;font-weight:600;letter-spacing:0;line-height:1.4;color:var(--cream);text-decoration:underline;text-underline-offset:3px}
-#menucontact p{display:flex;flex-wrap:wrap;column-gap:24px;margin:8px 0 0}
-#menucontact p a{min-height:48px;font-size:18px;color:var(--amber)}
+#menucontact address{display:flex;flex-direction:column;gap:4px;font-style:normal;font-size:15px;line-height:1.45;color:rgba(243,235,221,.85)}
+#menucontact address b{color:var(--cream);font-size:17px}
+#menucontact a{min-height:44px;font-size:16px;letter-spacing:0}
+/* Contact block (components/ContactDetails.tsx) in the footer and the homepage menu */
+.tel{display:inline-flex;align-items:center;min-height:44px;color:var(--amber);font-weight:700;text-decoration:none}
+.contact-buttons{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 0}
+#foot .contact-buttons .btn,#menucontact .contact-buttons .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;background:var(--amber);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none}
+#foot .contact-buttons .btn-quiet,#menucontact .contact-buttons .btn-quiet{background:none;border:1.5px solid rgba(243,235,221,.45);color:var(--cream)}
+.contact-social{margin:6px 0 0}
+#foot .contact-social a,#menucontact .contact-social a{display:inline-flex;align-items:center;min-height:44px;color:var(--amber);font-size:15px;font-weight:700}
 #menu a:hover{color:var(--amber)}
 @media (prefers-reduced-motion:no-preference){ #menu[open]{animation:menu-in .18s ease-out} }
 @keyframes menu-in{from{opacity:0}}
@@ -151,8 +161,6 @@ html[data-mode="night"] #inner #top{border-bottom:1px solid rgba(243,235,221,.14
 #foot nav a{display:flex;align-items:center;min-height:44px;color:var(--cream);font-weight:600;text-decoration:none}
 #foot address{display:grid;gap:4px;font-style:normal;color:rgba(243,235,221,.85)}
 #foot address b{color:var(--cream)}
-#social{display:flex;flex-wrap:wrap;column-gap:24px;margin-top:10px;margin-bottom:0}
-#social a{display:flex;align-items:center;min-height:44px;color:var(--amber);font-weight:700}
 
 /* Inner-page blocks */
 #page .opens{display:inline-block;margin:0 0 16px;padding:4px 12px;border-radius:999px;background:var(--ink);color:var(--cream);font-size:13px;font-weight:700;letter-spacing:.02em}
@@ -385,3 +393,5 @@ html[data-mode="night"] .decor{opacity:.42}
 }
 @media (prefers-reduced-motion:no-preference){ .decor{animation:decor-in .2s ease-out} }
 @keyframes decor-in{from{opacity:0}}
+#page .facts-actions{display:flex;flex-wrap:wrap;column-gap:24px;margin:8px 0 0}
+#page .baithak-sub{margin:6px 0 0;font-weight:700;color:var(--head)}

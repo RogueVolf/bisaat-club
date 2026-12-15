@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page, type Request } from "@playwright
 import { PAGE_SLUGS, pageTitle } from "../../src/content/pages";
 import { SEED } from "../../src/content/seed";
 
+const ADDRESS = "5th Floor, Gold Mani Business Center, 39/1, Coles Road, Frazer Town, Bangalore, Karnataka 560005";
+
 test("menu button opens the page menu; Escape closes it and returns focus", async ({ page }) => {
   await page.goto("/");
   const button = page.locator("#menubtn");
@@ -9,12 +11,13 @@ test("menu button opens the page menu; Escape closes it and returns focus", asyn
   await expect(menu).toBeHidden();
   await button.tap();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(7);
-  // Contact under the pages: full address, call and WhatsApp
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(8);
+  // Contact under the pages: full address, call, WhatsApp and directions
   const contact = menu.getByRole("region", { name: "Contact" });
-  await expect(contact).toContainText("Coles Road, Frazer Town, Bengaluru 560005");
-  await expect(contact.getByRole("link", { name: /^Call \+91/ })).toHaveAttribute("href", /^tel:\+91\d{10}$/);
-  await expect(contact.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/91\d{10}$/);
+  await expect(contact).toContainText(ADDRESS);
+  await expect(contact.getByRole("link", { name: "+91 99452 05694" })).toHaveAttribute("href", "tel:+919945205694");
+  await expect(contact.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", "https://wa.me/919945205694");
+  await expect(contact.getByRole("link", { name: "Get directions" })).toHaveAttribute("href", "https://maps.app.goo.gl/CsqWQugs4k1pboaD9");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();
@@ -94,10 +97,10 @@ for (const slug of PAGE_SLUGS) {
   });
 }
 
-test("/visit shows the landmark, payment and the stairs", async ({ page }) => {
+test("/visit shows the directions, payment and the stairs", async ({ page }) => {
   await page.goto("/visit");
   const main = page.locator("#page");
-  await expect(main).toContainText("Kunafa World");
+  await expect(main).toContainText("Take the lift to the 4th floor, then one flight of stairs up.");
   await expect(main).toContainText("UPI");
   await expect(main).toContainText("stairs");
   const summaries = page.locator("#page summary");
@@ -110,11 +113,51 @@ test("/prices shows the rates", async ({ page }) => {
   await expect(page.locator("#page table")).toContainText("₹300");
 });
 
-test("/events points to Instagram when the calendar is empty", async ({ page }) => {
+test("/events lists the first Bisaat Baithak", async ({ page }) => {
+  test.skip(Date.now() > Date.parse("2026-12-17T22:00:00+05:30"), "the first Baithak is over");
   await page.goto("/events");
-  await expect(page.locator("#page")).toContainText("Nothing on the calendar yet. Follow @bisaatclub for what's coming.");
-  await expect(page.locator("#page .noevents a")).toHaveAttribute("href", "https://www.instagram.com/bisaatclub");
+  await expect(page.locator("#page")).toContainText("Bisaat Baithak: weekly game night");
 });
+
+test("/baithak books on WhatsApp and shows the evening's details", async ({ page }) => {
+  await page.goto("/baithak");
+  const main = page.locator("#page");
+  await expect(main).toContainText("Every Thursday, 7 PM to 10 PM");
+  await expect(main).toContainText("Thursday 17 December 2026");
+  await expect(main).toContainText("₹250 per person");
+  await expect(main).toContainText("Come alone or bring friends. We'll find you a table and teach you the game.");
+  await expect(main.locator("a.cta")).toHaveText("Book on WhatsApp");
+  await expect(main.locator("a.cta")).toHaveAttribute("href", "https://wa.me/919945205694");
+  const types = await page.locator('script[type="application/ld+json"]').evaluateAll((els) => els.map((e) => JSON.parse(e.textContent!)["@type"]));
+  expect(types).toContain("Event");
+});
+
+for (const path of ["/prices", "/baithak", "/book"]) {
+  test(`${path} footer has the contact details and working buttons`, async ({ page }) => {
+    await page.goto(path);
+    const foot = page.locator("#foot");
+    await expect(foot).toContainText("Bisaat Club");
+    await expect(foot).toContainText(ADDRESS);
+    await expect(foot).toContainText("Open 11 AM to 11 PM, every day");
+    await expect(foot.getByRole("link", { name: "+91 99452 05694" })).toHaveAttribute("href", "tel:+919945205694");
+    await expect(foot.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://instagram.com/bisaatclub");
+    for (const [name, href] of [
+      ["Book on WhatsApp", "https://wa.me/919945205694"],
+      ["Get directions", "https://maps.app.goo.gl/CsqWQugs4k1pboaD9"],
+    ]) {
+      const link = foot.getByRole("link", { name });
+      await expect(link).toHaveAttribute("href", href);
+      await expect(link).toHaveAttribute("target", "_blank");
+      const box = (await link.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      // Tapping opens the link in a new tab (answered locally: no outside network in tests)
+      await page.context().route(href, (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "ok" }));
+      const [popup] = await Promise.all([page.context().waitForEvent("page"), link.tap()]);
+      await popup.waitForURL(href);
+      await popup.close();
+    }
+  });
+}
 
 for (const path of ["/nope", "/Prices", "/prices/x"]) {
   test(`${path} is a 404`, async ({ request }) => {
@@ -154,7 +197,7 @@ for (const width of [320, 375]) {
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  test("/third-space has footer links to all seven pages", async ({ page }) => {
+  test("/third-space has footer links to all eight pages", async ({ page }) => {
     await page.goto("/third-space");
     await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "third-space")!.heading);
     for (const slug of PAGE_SLUGS) await expect(page.locator(`#foot a[href="/${slug}"]`)).toHaveCount(1);

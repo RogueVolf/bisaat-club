@@ -3,22 +3,22 @@ import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } f
 import { SEED } from "@/content/seed";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ld = localBusinessJsonLd(SEED.settings, "https://bisaat.club", SEED.prices) as Record<string, any>;
+const ld = localBusinessJsonLd(SEED.settings, "https://bisaat.club") as Record<string, any>;
 
 describe("localBusinessJsonLd", () => {
   it("describes the business", () => {
     expect(ld["@context"]).toBe("https://schema.org");
-    expect(ld["@type"]).toBe("EntertainmentBusiness");
+    expect(ld["@type"]).toBe("LocalBusiness");
     expect(ld.name).toBe("Bisaat Club");
     expect(ld.url).toBe("https://bisaat.club");
     expect(ld.telephone).toBe("+919945205694");
-    expect(ld.sameAs).toContain("https://www.instagram.com/bisaatclub");
+    expect(ld.sameAs).toContain("https://instagram.com/bisaatclub");
   });
   it("has a postal address", () => {
     expect(ld.address["@type"]).toBe("PostalAddress");
-    expect(ld.address.streetAddress).toContain("Gold Mani Business Centre");
-    expect(ld.address.streetAddress).toContain("Coles Road");
-    expect(ld.address.addressLocality).toBe("Bengaluru");
+    expect(ld.address.streetAddress).toBe("5th Floor, Gold Mani Business Center, 39/1, Coles Road");
+    expect(ld.address.addressLocality).toBe("Bangalore");
+    expect(ld.address.addressRegion).toBe("Karnataka");
     expect(ld.address.addressCountry).toBe("IN");
     expect(ld.address.postalCode).toBe("560005");
   });
@@ -35,16 +35,21 @@ describe("localBusinessJsonLd", () => {
     expect(JSON.parse(s).a).toBe("</script><b>");
   });
   it("gives a price range, payment, landmark and map", () => {
-    expect(ld.priceRange).toBe("₹300–₹650");
+    expect(ld.priceRange).toBe("₹₹");
     expect(ld.paymentAccepted).toBe(SEED.settings.paymentMethods.join(", "));
     expect(ld.address.description).toBe(SEED.settings.address.landmark);
     expect(ld.hasMap).toBe(SEED.settings.mapsUrl);
   });
+  it("has the club's coordinates", () => {
+    expect(ld.geo).toEqual({ "@type": "GeoCoordinates", latitude: 12.9954352, longitude: 77.6142372 });
+  });
   it("includes geo and the business profile only when set", () => {
-    expect("geo" in ld).toBe(false);
+    const { geo: _geo, ...noGeo } = SEED.settings;
+    void _geo;
+    expect("geo" in localBusinessJsonLd(noGeo, "https://bisaat.club")).toBe(false);
     const s = { ...SEED.settings, geo: { latitude: 12.99, longitude: 77.61 }, businessProfileUrl: "https://g.page/bisaat" };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = localBusinessJsonLd(s, "https://bisaat.club", SEED.prices) as Record<string, any>;
+    const w = localBusinessJsonLd(s, "https://bisaat.club") as Record<string, any>;
     expect(w.geo).toEqual({ "@type": "GeoCoordinates", latitude: 12.99, longitude: 77.61 });
     expect(w.sameAs).toContain("https://g.page/bisaat");
   });

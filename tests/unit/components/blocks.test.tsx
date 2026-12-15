@@ -13,17 +13,19 @@ const price = (id: string) => prices.find((p) => p.id === id)!;
 
 describe("PriceTable", () => {
   it("renders weekday and weekend hourly rates for the chosen ids only", () => {
-    const h = renderToStaticMarkup(<PriceTable prices={prices} ids={["ps5-sim"]} />);
+    const h = renderToStaticMarkup(<PriceTable prices={prices} ids={["sim-rig", "ps5-sim", "xbox-sim"]} />);
     expect(h).toContain("₹500 an hour");
     expect(h).toContain("₹650 an hour");
-    expect(h).toContain("PS5 sim rig");
-    expect(h).not.toContain("Xbox sim rig");
+    expect(h).toContain("Sim racing rig");
+    expect(h).toContain("Thrustmaster T248R");
+    expect(h).not.toContain("PS5 couch");
+    expect(h.match(/<tr>/g)).toHaveLength(2);
     expect(h).toContain("<table");
     expect(h).toMatch(/<th[^>]*scope="col"[^>]*>Weekday<\/th>/);
   });
   it("keeps the requested id order", () => {
     const h = renderToStaticMarkup(<PriceTable prices={prices} ids={["library", "chill-pass"]} />);
-    expect(h.indexOf("Library")).toBeLessThan(h.indexOf("Chill-zone pass"));
+    expect(h.indexOf("Safar-e-Siyahi library")).toBeLessThan(h.indexOf("Chill-zone pass"));
   });
   it("renders every price and the payment methods when no ids are given", () => {
     const h = renderToStaticMarkup(<PriceTable prices={prices} paymentMethods={["Cash", "UPI"]} />);
@@ -37,6 +39,8 @@ describe("PriceTable", () => {
     expect(formatRate(price("chill-pass"), "weekday")).toBe("₹500 for 30 days");
     expect(formatRate(price("student-hour"), "weekday")).toBe(price("student-hour").note);
     expect(formatRate(price("library"), "weekend")).toBe(price("library").note);
+    expect(formatRate(price("play-longer"), "weekday")).toBe("5% off every hour after the first, when you keep playing without a break");
+    expect(formatRate(price("drinks"), "weekend")).toBe("Available at the club");
   });
 });
 
@@ -58,12 +62,13 @@ describe("Faq", () => {
 });
 
 describe("visit blocks", () => {
-  it("HoursAndAddress shows the address, landmark, hours and a map link", () => {
+  it("HoursAndAddress shows the address, directions, hours, phone and the directions and WhatsApp buttons", () => {
     const h = renderToStaticMarkup(<HoursAndAddress settings={settings} />);
-    expect(h).toContain("Gold Mani Business Centre");
-    expect(h).toContain("Kunafa World");
-    expect(h).toContain("11 AM to 11 PM");
-    expect(h).toContain(`href="${settings.mapsUrl.replace(/&/g, "&amp;")}"`);
+    expect(h).toContain("5th Floor, Gold Mani Business Center, 39/1, Coles Road, Frazer Town, Bangalore, Karnataka 560005");
+    expect(h).toContain("<dt>Directions</dt><dd>Take the lift to the 4th floor, then one flight of stairs up.</dd>");
+    expect(h).toContain("Open 11 AM to 11 PM, every day");
+    expect(h).toMatch(/<a[^>]*href="https:\/\/maps\.app\.goo\.gl\/CsqWQugs4k1pboaD9"[^>]*>Get directions<\/a>/);
+    expect(h).toMatch(/<a[^>]*href="https:\/\/wa\.me\/919945205694"[^>]*>Book on WhatsApp<\/a>/);
     expect(h).toContain('href="tel:+919945205694"');
     expect(h).toContain("+91 99452 05694");
   });
@@ -87,7 +92,7 @@ describe("EventList", () => {
     const h = renderToStaticMarkup(<EventList events={[]} settings={settings} />);
     expect(h).toContain("Nothing on the calendar yet. Follow");
     expect(h).toContain("@bisaatclub");
-    expect(h).toContain('href="https://www.instagram.com/bisaatclub"');
+    expect(h).toContain('href="https://instagram.com/bisaatclub"');
   });
   it("lists events with title, date and price", () => {
     const e = { id: "e1", title: "Chess night", startsAt: "2026-12-19T19:00:00+05:30", endsAt: "2026-12-19T22:00:00+05:30", description: "Bring a friend", price: "Free", published: true };

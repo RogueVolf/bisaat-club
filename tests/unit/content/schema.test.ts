@@ -4,18 +4,21 @@ import { SEED } from "@/content/seed";
 
 /* Zone copy from the reference page; poses are the phase 2 viewpoints in the larger room (phase 1 poses: scripts/seed.ts PHASE1_POSES). */
 const REF_ZONES = {
-  door: { kicker: 'A third space in Frazer Town', title: 'Play. Read. Stay.',
-    body: 'PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM. One rule: no laptops.', price: '',
+  door: { kicker: 'Stay as long as you like', title: 'Play. Read. Stay.',
+    body: 'PS5, sim racing, board games and a free library on one floor. Open 11 AM to 11 PM, every day. One rule: no laptops.', price: '',
     cam: [5.43, 7.25], yaw: 30, pitch: -8, at: null },
   ps5: { kicker: 'Along the left wall', title: 'PS5 corner',
     body: 'Bean bags at one screen, a sofa at the other. Up to four players each. EA FC 27, GTA 6, Tekken 8 and more.', price: '₹300 an hour on weekdays, ₹500 on weekends',
     cam: [5.5, 3.5], yaw: -90, pitch: -11, at: [1.5, 1.0, 3.45] },
   race: { kicker: 'Against the far wall', title: 'Sim racing',
-    body: 'Two F1-style cockpits, one PS5, one Xbox. Gran Turismo 7 and F1 25.', price: '₹500 to ₹650 an hour',
+    body: 'Two F1-style cockpits, same price: PS5 with a Thrustmaster T248R, Xbox with a Logitech G920. Gran Turismo 7 and F1 25.', price: '₹500 an hour on weekdays, ₹650 on weekends',
     cam: [6.08, 5.3], yaw: 0, pitch: -8, at: [6.03, 1.3, 1.2] },
-  games: { kicker: 'In the middle of the room', title: 'Board games and chai',
-    body: 'The chill zone. Pick a table, open a box, lose track of the afternoon.', price: '₹500 for 30 days. Free if you book gaming.',
+  games: { kicker: 'In the middle of the room', title: 'Board games',
+    body: 'The chill zone. Pick a table, open a box, lose track of the afternoon. Coffee and canned drinks at the counter.', price: '₹500 for 30 days of board games',
     cam: [6.55, 5.84], yaw: 62, pitch: -14, at: [9.66, 1.0, 4.06] },
+  baithak: { kicker: 'Every Thursday, 7 PM to 10 PM', title: 'Bisaat Baithak',
+    body: "Our weekly game night. Come alone or bring friends. We'll find you a table and teach you the game. The first one is Thursday 17 December 2026.", price: '₹250 per person, with board games and a canned drink',
+    cam: [6.55, 5.84], yaw: 62, pitch: -14, at: null },
   lib: { kicker: 'By the long windows', title: 'Reading room',
     body: 'A bookshelf at each end and reading lamps on the tables. 500+ books, run by Safar-e-Siyahi. Borrow one or read it here.', price: 'Always free',
     cam: [11.47, 5.27], yaw: 52, pitch: -11, at: [14.2, 1.2, 3.78] },
@@ -23,8 +26,7 @@ const REF_ZONES = {
     body: 'Walk up, pick a zone, stay as long as you like. Or book ahead on WhatsApp.', price: '',
     cam: [6.4, 4.6], yaw: 141, pitch: -10, at: [8.33, 1.3, 6.9] },
 };
-const REF_MAPS =
-  "https://www.google.com/maps/search/?api=1&query=Gold+Mani+Business+Centre+Coles+Road+Frazer+Town+Bangalore";
+const REF_MAPS = "https://maps.app.goo.gl/CsqWQugs4k1pboaD9";
 
 describe("settings written before phase 3", () => {
   it("parses without `booking`, with the default, and keeps the owner's edits", () => {
@@ -44,8 +46,8 @@ describe("settings written before phase 3", () => {
 describe("SEED", () => {
   it("parses and has ordered zone ids", () => {
     expect(() => SiteContentSchema.parse(SEED)).not.toThrow();
-    expect(SEED.zones.map((z) => z.id)).toEqual(["door", "ps5", "race", "games", "lib", "desk"]);
-    expect(SEED.zones.map((z) => z.order)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(SEED.zones.map((z) => z.id)).toEqual(["door", "ps5", "race", "games", "baithak", "lib", "desk"]);
+    expect(SEED.zones.map((z) => z.order)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 
   it("zones match the reference", () => {
@@ -60,7 +62,7 @@ describe("SEED", () => {
 
   it("spot labels", () => {
     expect(SEED.zones.map((z) => z.spotLabel)).toEqual([
-      null, "PS5 corner", "Sim rigs", "Board games", "Reading room", "Reception",
+      null, "PS5 corner", "Sim rigs", "Board games", null, "Reading room", "Reception",
     ]);
   });
 
@@ -75,27 +77,52 @@ describe("SEED", () => {
     expect(s.hours.closes).toBe("23:00");
     expect(s.hours.days).toHaveLength(7);
     expect(s.hoursText).toBe("11 AM to 11 PM");
-    expect(s.shortAddress).toBe("5th Floor, Gold Mani Business Centre");
-    expect(s.address.postalCode).toBe("560005");
-    expect(s.openLabel).toBe("Open today");
+    expect(s.shortAddress).toBe("5th Floor, Gold Mani Business Center");
+    expect(s.address).toEqual({
+      line1: "5th Floor, Gold Mani Business Center", street: "39/1, Coles Road", locality: "Frazer Town",
+      city: "Bangalore", region: "Karnataka", postalCode: "560005",
+      landmark: "Take the lift to the 4th floor, then one flight of stairs up.", country: "IN",
+    });
+    expect(s.geo).toEqual({ latitude: 12.9954352, longitude: 77.6142372 });
+    expect(s.openLabel).toBe("Now open");
     expect(s.mapsUrl).toBe(REF_MAPS);
   });
 
   it("price item names", () => {
     expect(SEED.prices.map((x) => x.item)).toEqual([
-      "PS5 couch station, up to 4 players", "PS5 sim rig", "Xbox sim rig",
-      "Chill-zone pass", "Student Hour", "Library",
+      "PS5 couch, up to 4 players", "Sim racing rig", "Play longer, pay less", "Student Hour",
+      "Chill-zone pass", "Safar-e-Siyahi library", "Coffee and canned drinks",
     ]);
   });
 
   it("prices", () => {
     const p = Object.fromEntries(SEED.prices.map((x) => [x.id, x]));
-    expect(p["ps5-couch"]).toMatchObject({ item: "PS5 couch station, up to 4 players", weekdayRate: 300, weekendRate: 500, unit: "hour" });
-    expect(p["ps5-sim"]).toMatchObject({ weekdayRate: 500, weekendRate: 650, unit: "hour" });
-    expect(p["xbox-sim"]).toMatchObject({ weekdayRate: 500, weekendRate: 650, unit: "hour" });
-    expect(p["chill-pass"]).toMatchObject({ weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "Free for anyone who books gaming" });
-    expect(p["student-hour"]).toMatchObject({ weekdayRate: null, weekendRate: null, unit: "session", note: "30% off, weekdays 11 AM to 4 PM" });
-    expect(p["library"]).toMatchObject({ weekdayRate: null, weekendRate: null, unit: "free", note: "Always free; 500+ books, run by Safar-e-Siyahi (safaresiyahi.in)" });
+    expect(p["ps5-couch"]).toMatchObject({ weekdayRate: 300, weekendRate: 500, unit: "hour", note: "One price for the whole couch" });
+    expect(p["sim-rig"]).toMatchObject({
+      weekdayRate: 500, weekendRate: 650, unit: "hour",
+      note: "Two rigs, same price: PS5 with Thrustmaster T248R, Xbox with Logitech G920",
+    });
+    expect(p["ps5-sim"]).toBeUndefined();
+    expect(p["xbox-sim"]).toBeUndefined();
+    expect(p["play-longer"]).toMatchObject({ unit: "info", note: "5% off every hour after the first, when you keep playing without a break" });
+    expect(p["student-hour"]).toMatchObject({ unit: "session", note: "30% off on weekdays, 11 AM to 4 PM, with a valid student ID" });
+    expect(p["chill-pass"]).toMatchObject({ weekdayRate: 500, weekendRate: 500, unit: "30 days", note: "30 days of board games, for everyone" });
+    expect(p["library"]).toMatchObject({ unit: "free", note: "500+ books, free to read here or borrow" });
+    expect(p["drinks"]).toMatchObject({ unit: "info", note: "Available at the club" });
+  });
+});
+
+describe("brief wording", () => {
+  const all = JSON.stringify(SEED);
+  it("has no chai, no Centre, and no free chill-zone pass with gaming", () => {
+    for (const banned of [/chai/i, /Centre/, /books gaming/i, /free for anyone/i, /free if you book/i, /9 AM/, /09:00/, /Bengaluru/]) {
+      expect(all).not.toMatch(banned);
+    }
+  });
+  it("has no ₹400 or ₹550 Xbox price left", () => {
+    expect(all).not.toMatch(/₹(400|550)\b/);
+    expect(SEED.prices.flatMap((p) => [p.weekdayRate, p.weekendRate])).not.toContain(400);
+    expect(SEED.prices.flatMap((p) => [p.weekdayRate, p.weekendRate])).not.toContain(550);
   });
 });
 
