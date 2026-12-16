@@ -41,7 +41,7 @@ describe("header", () => {
 
 describe("menu", () => {
   const h = renderToStaticMarkup(<Menu settings={settings} />);
-  it("links all nine pages in menu order", () => {
+  it("links every page in menu order", () => {
     // Scope to the page nav: the contact block below it adds its own internal link (the Book button).
     const nav = h.slice(h.indexOf("<nav"), h.indexOf("</nav>"));
     const hrefs = [...nav.matchAll(/href="\/([a-z0-9-]+)"/g)].map((m) => m[1]);
@@ -59,7 +59,7 @@ describe("menu", () => {
 
 describe("footer", () => {
   const h = renderToStaticMarkup(<Footer settings={settings} />);
-  it("links home and all nine pages", () => {
+  it("links home and every page", () => {
     expect(h).toContain('href="/"');
     for (const slug of PAGE_SLUGS) expect(h).toContain(`href="/${slug}"`);
   });

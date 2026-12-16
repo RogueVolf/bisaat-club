@@ -22,8 +22,8 @@ const REF_ZONES = {
   lib: { kicker: 'By the long windows', title: 'Reading room',
     body: 'A bookshelf at each end and reading lamps on the tables. 500+ books, run by Safar-e-Siyahi. Borrow one or read it here.', price: 'Always free',
     cam: [11.47, 5.27], yaw: 52, pitch: -11, at: [14.2, 1.2, 3.78] },
-  desk: { kicker: 'Reception, by the door', title: 'Start here.',
-    body: 'Walk up, pick a zone, stay as long as you like. Or book ahead on the website.', price: '',
+  desk: { kicker: 'At the counter, by the door', title: 'The Pantry',
+    body: "Coffee, tea and canned drinks, plus a few snacks that change through the week. See what's on today on the food and drinks page.", price: '',
     cam: [6.4, 4.6], yaw: 141, pitch: -10, at: [8.33, 1.3, 6.9] },
 };
 const REF_MAPS = "https://maps.app.goo.gl/CsqWQugs4k1pboaD9";
@@ -62,7 +62,7 @@ describe("SEED", () => {
 
   it("spot labels", () => {
     expect(SEED.zones.map((z) => z.spotLabel)).toEqual([
-      null, "PS5 corner", "Sim rigs", "Board games", null, "Reading room", "Reception",
+      null, "PS5 corner", "Sim rigs", "Board games", null, "Reading room", "Pantry",
     ]);
   });
 

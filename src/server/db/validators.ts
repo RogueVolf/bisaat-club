@@ -5,7 +5,7 @@ import { STATION_IDS } from "../../content/schema";
 
 export const COLLECTIONS = {
   settings: "settings", zones: "zones", prices: "prices", pages: "pages", events: "events",
-  bookings: "bookings", slotLocks: "slotLocks", rateLimits: "rateLimits",
+  bookings: "bookings", slotLocks: "slotLocks", rateLimits: "rateLimits", menu: "menu",
 } as const;
 
 const str = { bsonType: "string" };
@@ -239,6 +239,20 @@ export const VALIDATORS: Record<keyof typeof COLLECTIONS, object> = {
       "createdAt", "holdExpiresAt", "confirmedAt", "reversedAt",
     ],
     { bsonType: ["string", "objectId"] },
+  ),
+  // The owner-editable Food & Drinks menu. Edited from /admin, read by the public /food page; both go through the
+  // bisaat_app bookings user, so it needs readWrite on this collection too. _id is an ObjectId.
+  menu: strict(
+    {
+      name: { bsonType: "string", minLength: 1, maxLength: 80 },
+      category: { bsonType: "string", maxLength: 40 },
+      price: { bsonType: "string", maxLength: 40 },
+      available: { bsonType: "bool" },
+      order: int,
+      updatedAt: { bsonType: "date" },
+    },
+    ["name", "category", "price", "available", "order", "updatedAt"],
+    { bsonType: "objectId" },
   ),
   slotLocks: strict(
     {

@@ -27,7 +27,7 @@ describe("page shell", () => {
   });
   it("renders five spots in order", () => {
     const labels = [...html().matchAll(/<button class="spot" data-go="[^"]+"><i><\/i><span>([^<]+)<\/span>/g)].map((m) => m[1]);
-    expect(labels).toEqual(["PS5 corner", "Sim rigs", "Board games", "Reading room", "Reception"]);
+    expect(labels).toEqual(["PS5 corner", "Sim rigs", "Board games", "Reading room", "Pantry"]);
   });
   it("leaves out a spot whose zone has a label but no position in the room", () => {
     const zones = SEED.zones.map((z) => (z.id === "race" ? { ...z, at: null } : z));

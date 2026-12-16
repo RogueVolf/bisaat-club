@@ -11,7 +11,7 @@ test("menu button opens the page menu; Escape closes it and returns focus", asyn
   await expect(menu).toBeHidden();
   await button.tap();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(9);
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(PAGE_SLUGS.length);
   // Contact under the pages: full address, call, Book and directions
   const contact = menu.getByRole("region", { name: "Contact" });
   await expect(contact).toContainText(ADDRESS);
@@ -197,7 +197,7 @@ for (const width of [320, 375]) {
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  test("/third-space has footer links to all eight pages", async ({ page }) => {
+  test("/third-space has footer links to every page", async ({ page }) => {
     await page.goto("/third-space");
     await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "third-space")!.heading);
     for (const slug of PAGE_SLUGS) await expect(page.locator(`#foot a[href="/${slug}"]`)).toHaveCount(1);
@@ -281,7 +281,9 @@ test("an inner page prefetches the other inner pages in full, but not the homepa
     if (u.searchParams.has("_rsc") && !r.headers()["next-router-prefetch"]) full.push(u.pathname);
   });
   await openAndSettle(page, "/visit", "/library");
-  expect(full).toContain("/prices");
+  // Every other inner page is prefetched in full; the burst can still be in flight at the settle, so poll.
+  const others = PAGE_SLUGS.filter((s) => s !== "visit").map((s) => `/${s}`);
+  await expect.poll(() => others.filter((p) => !full.includes(p))).toEqual([]);
   // A full homepage prefetch would pull its poster preloads and room script onto this page
   expect(full).not.toContain("/");
 });

@@ -82,12 +82,12 @@ export const SEED: SiteContent = {
       pageSlug: "library",
     },
     {
-      id: "desk", order: 6, spotLabel: "Reception",
-      kicker: "Reception, by the door", title: "Start here.",
-      body: "Walk up, pick a zone, stay as long as you like. Or book ahead on the website.",
+      id: "desk", order: 6, spotLabel: "Pantry",
+      kicker: "At the counter, by the door", title: "The Pantry",
+      body: "Coffee, tea and canned drinks, plus a few snacks that change through the week. See what's on today on the food and drinks page.",
       price: "",
       cam: [6.4, 4.6], yaw: 141, pitch: -10, at: [8.33, 1.3, 6.9],
-      pageSlug: "visit",
+      pageSlug: "food",
     },
   ],
   prices: [
@@ -140,8 +140,8 @@ export const SEED: SiteContent = {
           body: "Long windows, reading lamps and a bookshelf at each end. More than 500 books, free to borrow or read here.",
         },
         {
-          heading: "Reception",
-          body: "Walk up, pick a zone and settle in, or book ahead on the website. The price list has what each corner costs.",
+          heading: "The Pantry",
+          body: "Coffee, tea and canned drinks are at the counter by the door, with a few snacks that change through the week. The food and drinks page has what is on today.",
         },
       ],
     },
@@ -259,6 +259,19 @@ export const SEED: SiteContent = {
       ],
     },
     {
+      slug: "food",
+      title: "Food and drinks at Bisaat Club in Frazer Town, Bangalore",
+      description: "Coffee, tea, canned drinks and snacks at the Pantry in Bisaat Club, Frazer Town, Bangalore. See what is available today.",
+      heading: "Food and drinks",
+      intro: "Everything from the Pantry is served at the counter by the door. The list below is what we have today, and it changes as things come and go.",
+      sections: [
+        {
+          heading: "At the counter",
+          body: "Order at the Pantry counter. No outside food, please, so there is room for everyone to settle in.",
+        },
+      ],
+    },
+    {
       slug: "baithak",
       title: "Bisaat Baithak: weekly board game night in Frazer Town",
       description: "Bisaat Baithak, our weekly game night: every Thursday, 7 PM to 10 PM, in Frazer Town, Bangalore. ₹250 per person with board games and a drink. 20 seats.",
@@ -289,7 +302,7 @@ export const SEED: SiteContent = {
       title: "Visit Bisaat Club: address, hours and how to get here",
       description: "How to reach Bisaat Club on Coles Road, Frazer Town, Bangalore: address, directions, hours, parking, payment and house rules. Walk-ins welcome.",
       heading: "Visit Bisaat Club",
-      intro: "We are in Frazer Town, Bangalore, and the full address is further down this page. Walk-ins are welcome, and the details below should get you through the door.",
+      intro: "We are in Frazer Town, Bangalore, and the full address is further down this page. Walk up, pick a zone and stay as long as you like, or book ahead on the website. Walk-ins are welcome, and the details below should get you through the door.",
       sections: [
         {
           heading: "Getting here",

@@ -8,7 +8,7 @@ const WA_URL = "https://wa.me/919945205694";
 const WA_LABEL = "Book on WhatsApp";
 
 /** Collections that start empty: created with their validator, never filled by the seed. */
-type EmptyCollection = "bookings" | "slotLocks" | "rateLimits";
+type EmptyCollection = "bookings" | "slotLocks" | "rateLimits" | "menu";
 
 export type SeedCounts = { settings: number; zones: number; prices: number; pages: number; events: number };
 

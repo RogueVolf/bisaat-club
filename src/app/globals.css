@@ -395,3 +395,35 @@ html[data-mode="night"] .decor{opacity:.42}
 @keyframes decor-in{from{opacity:0}}
 #page .facts-actions{display:flex;flex-wrap:wrap;column-gap:24px;margin:8px 0 0}
 #page .baithak-sub{margin:6px 0 0;font-weight:700;color:var(--head)}
+
+/* Food & drinks list (/food) */
+#page .menu{margin:20px 0 24px}
+#page .menu-empty{margin:20px 0 24px;font-weight:600;color:var(--head)}
+#page .menu-group{margin:0 0 18px}
+#page .menu-group h2{margin:0 0 8px}
+#page .menu-group ul{list-style:none;padding:0;margin:0}
+#page .menu-group li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
+#page .menu-name{font-weight:600;color:var(--head)}
+#page .menu-price{font-weight:700;color:var(--kick);white-space:nowrap}
+
+/* Games gallery (/third-space) */
+#page .games{margin:24px 0}
+#page .games-grid{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px}
+#page .games-grid li{display:flex;flex-direction:column;gap:6px;text-align:center}
+#page .games-grid img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+#page .games-grid span{font-size:14px;font-weight:600;color:var(--head);line-height:1.25}
+
+/* Food & drinks editor (/admin) */
+.adm-menu{margin:28px 0 0;padding-top:20px;border-top:1.5px solid var(--line)}
+.adm-menu-list{list-style:none;padding:0;margin:0 0 20px}
+.adm-menu-item{padding:14px;margin:0 0 12px;border:1.5px solid var(--line);border-radius:14px}
+.adm-menu-item:has(input[type=checkbox]:not(:checked)){opacity:.72}
+.adm-menu-fields{display:flex;flex-wrap:wrap;gap:10px 16px}
+.adm-menu-fields label{display:flex;flex-direction:column;gap:4px;flex:1 1 140px}
+.adm-menu-fields label span{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--kick)}
+.adm-menu-avail{flex:0 0 auto;flex-direction:row!important;align-items:center;align-self:end;min-height:44px}
+.adm-menu-avail input{width:20px;height:20px}
+.adm-menu-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.adm-menu-add{margin-top:8px;padding:14px;border:1.5px dashed var(--line);border-radius:14px}
+.adm-menu-add h4{margin:0 0 10px;font-size:15px;color:var(--head)}
+.adm-menu-add button{margin-top:12px}

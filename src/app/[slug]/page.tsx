@@ -4,18 +4,23 @@ import { notFound } from "next/navigation";
 import { BaithakDetails } from "@/components/blocks/BaithakDetails";
 import { EventList } from "@/components/blocks/EventList";
 import { Faq } from "@/components/blocks/Faq";
+import { GamesGallery } from "@/components/blocks/GamesGallery";
 import { HoursAndAddress } from "@/components/blocks/HoursAndAddress";
 import { HouseRules } from "@/components/blocks/HouseRules";
+import { MenuList } from "@/components/blocks/MenuList";
 import { PriceTable } from "@/components/blocks/PriceTable";
 import { Prose } from "@/components/blocks/Prose";
 import { ZoneList } from "@/components/blocks/ZoneList";
 import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
+import { GAMES } from "@/content/games";
 import { baithakJsonLd, breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
+import { getBookingsDb } from "@/server/db/client";
+import { listAvailableMenu, type MenuItem } from "@/server/menu/repository";
 import { siteUrl } from "@/server/site-url";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -48,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** The data-driven blocks each page shows after its intro. */
-function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; now: number }) {
+function Blocks({ slug, content, now, menu }: { slug: PageSlug; content: SiteContent; now: number; menu: MenuItem[] | null }) {
   const { settings, prices } = content;
   switch (slug) {
     case "ps5":
@@ -61,6 +66,7 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
         <>
           <HouseRules rules={settings.houseRules} />
           <PriceTable prices={prices} ids={["chill-pass", "library"]} />
+          <GamesGallery games={GAMES} />
         </>
       );
     case "whats-here":
@@ -69,6 +75,8 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
       return <PriceTable prices={prices} paymentMethods={settings.paymentMethods} />;
     case "library":
       return <PriceTable prices={prices} ids={["library"]} />;
+    case "food":
+      return <MenuList items={menu} />;
     case "baithak":
       return null;
     case "events":
@@ -78,9 +86,20 @@ function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; 
   }
 }
 
+/** The live Food & Drinks items, or null when they can't be read (not configured, or the database is down). */
+async function loadMenu(slug: PageSlug): Promise<MenuItem[] | null> {
+  if (slug !== "food") return null;
+  try {
+    return await listAvailableMenu(await getBookingsDb());
+  } catch {
+    console.warn("content: the food menu can't be read right now");
+    return null;
+  }
+}
+
 export default async function InnerPage({ params }: Props) {
   const slug = asSlug((await params).slug);
-  const [{ content }, h, base] = await Promise.all([getSiteContent(), headers(), siteUrl()]);
+  const [{ content }, h, base, menu] = await Promise.all([getSiteContent(), headers(), siteUrl(), loadMenu(slug)]);
   const nonce = h.get("x-nonce") ?? undefined;
   const page = pageFor(content, slug);
   const { settings } = content;
@@ -104,7 +123,7 @@ export default async function InnerPage({ params }: Props) {
       <OpensLine settings={settings} now={now} />
       {slug === "baithak" ? <BaithakDetails /> : null}
       <Prose text={page.intro} />
-      <Blocks slug={slug} content={content} now={now} />
+      <Blocks slug={slug} content={content} now={now} menu={menu} />
       {page.sections.map((s, i) => (
         // Index keys: headings are owner-edited text and may repeat.
         <section key={i}>

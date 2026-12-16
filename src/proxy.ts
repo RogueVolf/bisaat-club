@@ -56,8 +56,10 @@ const OBJECT_ID = "[0-9a-f]{24}";
 const WRITE_ROUTES: RegExp[] = [
   /^\/api\/book\/hold$/,
   new RegExp(`^/api/book/${OBJECT_ID}/(?:screenshot|confirm)$`),
-  /^\/api\/admin\/(?:login|logout|bookings)$/,
+  /^\/api\/admin\/(?:login|logout|bookings|menu)$/,
   new RegExp(`^/api/admin/bookings/${OBJECT_ID}/reverse$`),
+  new RegExp(`^/api/admin/menu/${OBJECT_ID}$`),
+  new RegExp(`^/api/admin/menu/${OBJECT_ID}/delete$`),
   /^\/api\/jobs\/tick$/,
 ];
 
@@ -133,6 +135,6 @@ export const proxy = createProxy({
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|posters/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|posters/|games/).*)",
   ],
 };

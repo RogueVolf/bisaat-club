@@ -9,8 +9,10 @@ import { formatDate, formatRange } from "@/server/bookings/emails";
 import { listDay, type BookingFlag, type BookingView, type EmailKind, type EmailState } from "@/server/bookings/repository";
 import { getSiteContent } from "@/server/content/repository";
 import { getBookingsDb } from "@/server/db/client";
+import { listMenu, type MenuItem } from "@/server/menu/repository";
 import { AdminShell } from "./AdminShell";
 import { AddBooking, ReverseBooking } from "./AdminDay";
+import { MenuAdmin } from "./MenuAdmin";
 
 export const dynamic = "force-dynamic";
 
@@ -116,11 +118,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const hours = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i);
 
   let bookings: BookingView[] | null;
+  let menu: MenuItem[] | null;
   try {
-    bookings = await listDay(await getBookingsDb(), date);
+    const db = await getBookingsDb();
+    [bookings, menu] = await Promise.all([
+      listDay(db, date).catch(() => {
+        console.error("admin: listing the day failed");
+        return null;
+      }),
+      listMenu(db).catch(() => {
+        console.error("admin: listing the menu failed");
+        return null;
+      }),
+    ]);
   } catch {
-    console.error("admin: listing the day failed");
+    console.error("admin: the bookings database is unavailable");
     bookings = null;
+    menu = null;
   }
   const grid = bookings ? dayGrid(bookings, stations, hours, now) : null;
   const order = new Map(stations.map((s, i) => [s, i]));
@@ -226,6 +240,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </section>
         </>
       )}
+
+      <MenuAdmin items={menu} />
     </AdminShell>
   );
 }

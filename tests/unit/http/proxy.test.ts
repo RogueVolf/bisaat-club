@@ -80,6 +80,9 @@ describe("proxy write allowlist", () => {
     "/api/admin/logout",
     "/api/admin/bookings",
     `/api/admin/bookings/${ID}/reverse`,
+    "/api/admin/menu",
+    `/api/admin/menu/${ID}`,
+    `/api/admin/menu/${ID}/delete`,
     "/api/jobs/tick",
   ])("POST %s passes", (p) => {
     expect(isPassThrough(make()(req(p, "POST")))).toBe(true);
@@ -102,6 +105,8 @@ describe("proxy write allowlist", () => {
     ["PATCH", "/api/admin/bookings"],
     ["POST", "/api/content"],
     ["POST", "/api/admin/bookings/xyz/reverse"],
+    ["POST", "/api/admin/menu/xyz"],
+    ["POST", `/api/admin/menu/${ID}/other`],
     ["PUT", "/api/jobs/tick"],
   ])("%s %s -> 405", (m, p) => {
     const res = make()(req(p, m));

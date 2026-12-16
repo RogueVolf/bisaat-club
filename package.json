@@ -16,6 +16,7 @@
     "seed": "tsx scripts/seed.ts",
     "content:update": "tsx scripts/update-content.ts",
     "posters": "tsx scripts/make-posters.ts",
+    "games:tiles": "tsx scripts/make-game-tiles.ts",
     "measure:load": "tsx scripts/measure-load.ts",
     "measure:iphone": "tsx scripts/measure-iphone.ts",
     "key:generate": "tsx scripts/generate-key.ts"
