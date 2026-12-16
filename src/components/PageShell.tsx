@@ -13,10 +13,14 @@ export function PageShell({
   settings,
   children,
   cta = true,
+  footer = true,
 }: {
   settings: Settings;
   children: React.ReactNode;
   cta?: boolean | { href: string; label: string; external: boolean };
+  // The streaming fallback (loading.tsx) sets this false: without JS the fallback is not swapped out, so a
+  // footer here would leave two on the page. The header still renders, which is what keeps the layout steady.
+  footer?: boolean;
 }) {
   const book = cta === true ? bookingCta(settings) : cta || null;
   return (
@@ -34,7 +38,7 @@ export function PageShell({
           </a>
         ) : null}
       </main>
-      <Footer settings={settings} />
+      {footer ? <Footer settings={settings} /> : null}
       <PrefetchPages />
     </div>
   );

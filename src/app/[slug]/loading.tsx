@@ -10,7 +10,7 @@ import { getSiteContent } from "@/server/content/repository";
 export default async function Loading() {
   const { content } = await getSiteContent();
   return (
-    <PageShell settings={content.settings}>
+    <PageShell settings={content.settings} footer={false}>
       <PageSkeleton />
     </PageShell>
   );

@@ -212,11 +212,9 @@ test.describe("without JavaScript", () => {
   test("/third-space has footer links to every page", async ({ page }) => {
     await page.goto("/third-space");
     await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "third-space")!.heading);
-    // With JS off, a large page streams its content after loading.tsx's shell, so the no-JS HTML can hold
-    // both the fallback footer and the real one; the content footer is always last. (With JS the fallback
-    // is swapped out, leaving one.) Assert against that real footer so the check is about nav completeness.
-    const foot = page.locator("#foot").last();
-    for (const slug of PAGE_SLUGS) await expect(foot.locator(`a[href="/${slug}"]`)).toHaveCount(1);
+    // The streaming fallback (loading.tsx) renders no footer, so even with JS off and the real content
+    // streamed in after it, there is exactly one footer on the page.
+    for (const slug of PAGE_SLUGS) await expect(page.locator(`#foot a[href="/${slug}"]`)).toHaveCount(1);
   });
 });
 
