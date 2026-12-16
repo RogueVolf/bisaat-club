@@ -11,20 +11,20 @@ export function MenuList({ items }: { items: MenuItem[] | null }) {
       <p className="menu-empty">Ask at the Pantry counter for what we have today.</p>
     );
   }
-  // Group into categories, keeping the first-seen order of both the categories and the items within them.
-  const groups: { name: string; items: MenuItem[] }[] = [];
+  // Group by category (free text the owner typed, e.g. "Coffee"), keeping the first-seen order of the
+  // categories and the items within them. Items arrive already sorted by the repository.
+  const groups = new Map<string, MenuItem[]>();
   for (const item of items) {
-    const key = item.category || "More";
-    const group = groups.find((g) => g.name === key) ?? (groups.push({ name: key, items: [] }), groups[groups.length - 1]);
-    group.items.push(item);
+    const key = item.category.trim() || "More";
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(item);
   }
   return (
     <div className="menu">
-      {groups.map((g) => (
-        <section key={g.name} className="menu-group" aria-label={g.name}>
-          <h2>{g.name}</h2>
+      {[...groups].map(([key, groupItems]) => (
+        <section key={key} className="menu-group" aria-label={key}>
+          <h2>{key}</h2>
           <ul>
-            {g.items.map((item) => (
+            {groupItems.map((item) => (
               <li key={item.id}>
                 <span className="menu-name">{item.name}</span>
                 {item.price ? <span className="menu-price">{item.price}</span> : null}

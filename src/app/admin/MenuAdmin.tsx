@@ -26,10 +26,12 @@ async function postJson(url: string, body: unknown): Promise<Res> {
 const OFFLINE = "We couldn't reach the server. Check the connection and try again.";
 const DOWN = "The menu is unavailable right now. Try again in a minute.";
 const SIGNED_OUT = "Your session has ended. Sign in again, then retry.";
+const REMOVED = "This item was already removed. The list has been refreshed.";
 
 function messageFor(status: number): string {
   if (status === 401) return SIGNED_OUT;
   if (status === 400) return "Check the item and try again.";
+  if (status === 404) return REMOVED;
   return DOWN;
 }
 
@@ -88,7 +90,11 @@ function MenuRow({ item, onChange }: { item: MenuItem; onChange: () => void }) {
     try {
       const r = await postJson(`/api/admin/menu/${item.id}`, { name: name.trim(), category: category.trim(), price: price.trim(), available });
       if (r.status === 200) onChange();
-      else setError(messageFor(r.status));
+      else {
+        // 404 means the row is gone (another tab/owner removed it): surface that and refresh so it disappears.
+        if (r.status === 404) onChange();
+        setError(messageFor(r.status));
+      }
     } catch {
       setError(OFFLINE);
     } finally {
