@@ -10,12 +10,13 @@ import { HouseRules } from "@/components/blocks/HouseRules";
 import { MenuList } from "@/components/blocks/MenuList";
 import { PriceTable } from "@/components/blocks/PriceTable";
 import { Prose } from "@/components/blocks/Prose";
+import { RaceWeekDetails } from "@/components/blocks/RaceWeekDetails";
 import { ZoneList } from "@/components/blocks/ZoneList";
 import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
 import { GAMES } from "@/content/games";
-import { baithakJsonLd, breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
+import { baithakJsonLd, breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, raceWeekJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
 import { getSiteContent, pageFor } from "@/server/content/repository";
@@ -79,6 +80,8 @@ function Blocks({ slug, content, now, menu }: { slug: PageSlug; content: SiteCon
       return <MenuList items={menu} />;
     case "baithak":
       return null;
+    case "race-week":
+      return null;
     case "events":
       return <EventList events={upcomingEvents(content.events, now)} settings={settings} />;
     case "visit":
@@ -112,16 +115,18 @@ export default async function InnerPage({ params }: Props) {
     ...(slug === "events" ? upcomingEvents(content.events, now).map((e) => eventJsonLd(e, settings, base.origin)) : []),
     ...(slug === "visit" ? [localBusinessJsonLd(settings, base.origin)] : []),
     ...(slug === "baithak" ? [baithakJsonLd(settings, base.origin)] : []),
+    ...(slug === "race-week" ? [raceWeekJsonLd(settings, base.origin)] : []),
   ];
   const whatsapp = { href: `https://wa.me/${settings.whatsapp.slice(1)}`, label: "Book on WhatsApp", external: true };
   return (
-    <PageShell settings={settings} cta={slug === "baithak" ? whatsapp : true}>
+    <PageShell settings={settings} cta={slug === "baithak" || slug === "race-week" ? whatsapp : true}>
       {jsonLd.map((obj, i) => (
         <script key={i} type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: serializeJsonLd(obj) }} />
       ))}
       <h1>{page.heading}</h1>
       <OpensLine settings={settings} now={now} />
       {slug === "baithak" ? <BaithakDetails /> : null}
+      {slug === "race-week" ? <RaceWeekDetails /> : null}
       <Prose text={page.intro} />
       <Blocks slug={slug} content={content} now={now} menu={menu} />
       {page.sections.map((s, i) => (

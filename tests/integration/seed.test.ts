@@ -37,7 +37,7 @@ describe.skipIf(!uri)("seed (integration)", () => {
     const db = client.db(dbName);
     await seedDatabase(db, { ifEmpty: false });
     const counts = await seedDatabase(db, { ifEmpty: false });
-    expect(counts).toEqual({ settings: 1, zones: 7, prices: 7, pages: 10, events: 1 });
+    expect(counts).toEqual({ settings: 1, zones: 7, prices: 7, pages: 11, events: 2 });
     expect(await db.collection("zones").countDocuments()).toBe(7);
   });
 
@@ -99,9 +99,9 @@ describe.skipIf(!uri)("seed (integration)", () => {
 
       const counts = await seedDatabase(db, { ifEmpty: true });
       // --if-empty leaves the non-empty zones alone (npm run content:update adds the Baithak stop).
-      expect(counts).toEqual({ settings: 1, zones: 6, prices: 7, pages: 10, events: 1 });
-      expect(await db.collection("pages").countDocuments()).toBe(10);
-      expect(await db.collection("events").countDocuments()).toBe(1);
+      expect(counts).toEqual({ settings: 1, zones: 6, prices: 7, pages: 11, events: 2 });
+      expect(await db.collection("pages").countDocuments()).toBe(11);
+      expect(await db.collection("events").countDocuments()).toBe(2);
 
       const site = await db.collection("settings").findOne({ _id: "site" as never });
       expect(site?.paymentMethods).toEqual(SEED.settings.paymentMethods);

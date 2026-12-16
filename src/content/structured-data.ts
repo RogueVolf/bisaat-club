@@ -1,4 +1,5 @@
 import { BAITHAK } from "./baithak";
+import { RACE_WEEK } from "./race-week";
 import type { Settings, SiteEvent } from "./schema";
 
 function postalAddress(settings: Settings): object {
@@ -63,6 +64,32 @@ export function baithakJsonLd(settings: Settings, siteUrl: string): object {
       availability: "https://schema.org/InStock",
     },
     url: `${base}/baithak`,
+  };
+}
+
+/** Race Week, the weekly sim-racing leaderboard, as an Event (the series repeats weekly, ending Sunday). */
+export function raceWeekJsonLd(settings: Settings, siteUrl: string): object {
+  const base = siteUrl.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: RACE_WEEK.name,
+    description: "Our weekly sim-racing leaderboard. Set the fastest lap of the week and the quickest driver wins a free hour.",
+    startDate: RACE_WEEK.thisWeekStart,
+    endDate: RACE_WEEK.thisWeekEnd,
+    eventSchedule: { "@type": "Schedule", repeatFrequency: "P1W", byDay: "https://schema.org/Sunday", endTime: "22:00" },
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: "Bisaat Club", address: postalAddress(settings) },
+    organizer: { "@type": "Organization", name: "Bisaat Club", url: base },
+    offers: {
+      "@type": "Offer",
+      price: 0,
+      priceCurrency: "INR",
+      url: `https://wa.me/${settings.whatsapp.slice(1)}`,
+      availability: "https://schema.org/InStock",
+    },
+    url: `${base}/race-week`,
   };
 }
 

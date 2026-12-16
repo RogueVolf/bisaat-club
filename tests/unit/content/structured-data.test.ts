@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, serializeJsonLd } from "@/content/structured-data";
+import { breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, raceWeekJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { SEED } from "@/content/seed";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,6 +77,22 @@ describe("eventJsonLd", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const f = eventJsonLd({ ...event, bookingUrl: "/book" } as any, SEED.settings, "https://bisaat.club") as Record<string, any>;
     expect(f.url).toBe("https://bisaat.club/events");
+  });
+});
+
+describe("raceWeekJsonLd", () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = raceWeekJsonLd(SEED.settings, "https://bisaat.club") as Record<string, any>;
+  it("is a weekly offline event booked on WhatsApp", () => {
+    expect(r["@type"]).toBe("Event");
+    expect(r.name).toBe("Race Week");
+    expect(r.eventSchedule.repeatFrequency).toBe("P1W");
+    expect(r.eventSchedule.byDay).toBe("https://schema.org/Sunday");
+    expect(r.eventAttendanceMode).toBe("https://schema.org/OfflineEventAttendanceMode");
+    expect(r.offers.price).toBe(0);
+    expect(r.offers.priceCurrency).toBe("INR");
+    expect(r.offers.url).toBe("https://wa.me/919945205694");
+    expect(r.url).toBe("https://bisaat.club/race-week");
   });
 });
 

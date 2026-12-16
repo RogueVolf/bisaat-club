@@ -110,6 +110,16 @@ export const SEED: SiteContent = {
       bookingUrl: "https://wa.me/919945205694",
       published: true,
     },
+    {
+      id: "race-week-2026-12-20",
+      title: "Race Week: weekly sim racing leaderboard",
+      startsAt: "2026-12-15T11:00:00+05:30",
+      endsAt: "2026-12-20T22:00:00+05:30",
+      description: "Set the fastest lap of the week on our sim rigs. Top of the leaderboard wins a free hour on a rig, valid for two weeks. New track each Tuesday.",
+      price: "Free to enter — you pay only for your rig time",
+      bookingUrl: "https://wa.me/919945205694",
+      published: true,
+    },
   ],
   pages: [
     {
@@ -281,6 +291,23 @@ export const SEED: SiteContent = {
         {
           heading: "The games",
           body: "Catan, Azul, Dominion, Cashflow, Chess, Battleship, Codenames, Skull, Taboo, Funemployed!, Drawing Without Dignity, Trio, Vegetable Stock, UNO, UNO Show 'Em No Mercy, Pachisi, Ashta Chamma, a wooden tumbling tower and many jigsaw puzzles.",
+        },
+      ],
+    },
+    {
+      slug: "race-week",
+      title: "Race Week at Bisaat Club: weekly sim racing leaderboard",
+      description: "Race Week at Bisaat Club in Frazer Town, Bangalore: set the fastest lap of the week on our sim rigs and the quickest driver wins a free hour.",
+      heading: "Race Week",
+      intro: "The weekly leaderboard on our sim rigs. Set the fastest lap, and the quickest driver of the week wins a free hour.",
+      sections: [
+        {
+          heading: "The circuit",
+          body: "A new track every week, announced on our Instagram Stories each Tuesday.",
+        },
+        {
+          heading: "How it works",
+          body: "Book a rig and drive. Your best lap in any session that week counts.",
         },
       ],
     },
