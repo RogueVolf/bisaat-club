@@ -12,7 +12,7 @@ import { MongoClient, type Db } from "mongodb";
 import { SEED } from "../src/content/seed";
 import { COLLECTIONS, VALIDATION_OPTIONS, VALIDATORS } from "../src/server/db/validators";
 
-const SETTINGS_FIELDS = ["address", "shortAddress", "mapsUrl", "geo", "hours", "hoursText", "openLabel", "openingAt"] as const;
+const SETTINGS_FIELDS = ["address", "shortAddress", "mapsUrl", "geo", "hours", "hoursText", "openLabel", "openingAt", "paymentMethods"] as const;
 const RETIRED_PRICES = ["ps5-sim", "xbox-sim"];
 
 export type UpdateCounts = { zones: number; prices: number; pages: number; events: number; removedPrices: number };

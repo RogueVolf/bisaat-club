@@ -29,7 +29,7 @@ export const SEED: SiteContent = {
     bookingLabel: "Book a slot",
     booking: DEFAULT_BOOKING,
     mapsUrl: "https://maps.app.goo.gl/CsqWQugs4k1pboaD9",
-    paymentMethods: ["Cash", "UPI"],
+    paymentMethods: ["Cash", "UPI", "Cards"],
     houseRules: ["No laptops", "No smoking", "No alcohol", "No outside food", "Keep the space pleasant for everyone"],
     geo: { latitude: 12.9954352, longitude: 77.6142372 },
   },
@@ -47,7 +47,7 @@ export const SEED: SiteContent = {
       body: "Bean bags at one screen, a sofa at the other. Up to four players each. EA FC 27, GTA 6, Tekken 8 and more.",
       price: "₹300 an hour on weekdays, ₹500 on weekends",
       cam: [5.5, 3.5], yaw: -90, pitch: -11, at: [1.5, 1.0, 3.45],
-      pageSlug: "whats-here",
+      pageSlug: "ps5",
     },
     {
       id: "race", order: 2, spotLabel: "Sim rigs",
@@ -84,7 +84,7 @@ export const SEED: SiteContent = {
     {
       id: "desk", order: 6, spotLabel: "Reception",
       kicker: "Reception, by the door", title: "Start here.",
-      body: "Walk up, pick a zone, stay as long as you like. Or book ahead on WhatsApp.",
+      body: "Walk up, pick a zone, stay as long as you like. Or book ahead on the website.",
       price: "",
       cam: [6.4, 4.6], yaw: 141, pitch: -10, at: [8.33, 1.3, 6.9],
       pageSlug: "visit",
@@ -141,7 +141,24 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Reception",
-          body: "Walk up, pick a zone and settle in, or book ahead with the button at the end of this page. The price list has what each corner costs.",
+          body: "Walk up, pick a zone and settle in, or book ahead on the website. The price list has what each corner costs.",
+        },
+      ],
+    },
+    {
+      slug: "ps5",
+      title: "PS5 at Bisaat Club: couch gaming in Frazer Town, Bangalore",
+      description: "The PS5 corner at Bisaat Club in Frazer Town, Bangalore. Bean bags and a sofa, up to four players, EA FC 27, GTA 6, Tekken 8 and more. Book by the hour.",
+      heading: "PS5 corner",
+      intro: "Two screens along the left wall: bean bags at one, a sofa at the other, with room for up to four players on each. One price covers the whole couch.",
+      sections: [
+        {
+          heading: "The setup",
+          body: "Two PS5 screens with controllers for everyone. EA FC 27, GTA 6, Tekken 8 and more. Sit back on the bean bags or the sofa and play for as long as you like.",
+        },
+        {
+          heading: "Prices and booking",
+          body: "The couch is charged by the hour, one price for the whole couch, with the weekday and weekend rates above. Keep playing without a break and every hour after the first is 5% off. To fix a time, book ahead on the website.",
         },
       ],
     },
@@ -162,7 +179,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Prices and booking",
-          body: "Both rigs cost the same, by the hour, with the weekday and weekend rates above. Keep playing without a break and every hour after the first is 5% off. To fix a time, book ahead with the button below.",
+          body: "Both rigs cost the same, by the hour, with the weekday and weekend rates above. Keep playing without a break and every hour after the first is 5% off. To fix a time, book ahead on the website.",
         },
       ],
     },
@@ -220,7 +237,7 @@ export const SEED: SiteContent = {
         },
         {
           heading: "Payment",
-          body: "We accept cash and UPI.",
+          body: "The ways to pay are shown with the prices above.",
         },
       ],
     },
@@ -250,7 +267,7 @@ export const SEED: SiteContent = {
       sections: [
         {
           heading: "The games",
-          body: "Catan, Azul, Dominion, Codenames, Skull, Taboo, UNO No Mercy, Battleship, Cashflow, Chess, Pachisi, Ashta Chamma and more.",
+          body: "Catan, Azul, Dominion, Cashflow, Chess, Battleship, Codenames, Skull, Taboo, Funemployed!, Drawing Without Dignity, Trio, Vegetable Stock, UNO, UNO Show 'Em No Mercy, Pachisi, Ashta Chamma, a wooden tumbling tower and many jigsaw puzzles.",
         },
       ],
     },
@@ -290,7 +307,7 @@ export const SEED: SiteContent = {
       faq: [
         {
           question: "Do I need to book?",
-          answer: "No, walk-ins are welcome. Booking ahead is appreciated for a smooth visit, especially at weekends. You can book ahead with the button below.",
+          answer: "No, walk-ins are welcome. Booking ahead is appreciated for a smooth visit, especially at weekends. You can book ahead on the website.",
         },
         {
           question: "How early should I arrive for a booking?",

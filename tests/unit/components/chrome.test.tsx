@@ -41,8 +41,10 @@ describe("header", () => {
 
 describe("menu", () => {
   const h = renderToStaticMarkup(<Menu settings={settings} />);
-  it("links all eight pages in menu order", () => {
-    const hrefs = [...h.matchAll(/href="\/([a-z-]+)"/g)].map((m) => m[1]);
+  it("links all nine pages in menu order", () => {
+    // Scope to the page nav: the contact block below it adds its own internal link (the Book button).
+    const nav = h.slice(h.indexOf("<nav"), h.indexOf("</nav>"));
+    const hrefs = [...nav.matchAll(/href="\/([a-z0-9-]+)"/g)].map((m) => m[1]);
     expect(hrefs).toEqual([...PAGE_SLUGS]);
   });
   it("shows the same contact details as the footer", () => {
@@ -57,7 +59,7 @@ describe("menu", () => {
 
 describe("footer", () => {
   const h = renderToStaticMarkup(<Footer settings={settings} />);
-  it("links home and all eight pages", () => {
+  it("links home and all nine pages", () => {
     expect(h).toContain('href="/"');
     for (const slug of PAGE_SLUGS) expect(h).toContain(`href="/${slug}"`);
   });
@@ -67,9 +69,10 @@ describe("footer", () => {
     expect(h).toContain("<span>Take the lift to the 4th floor, then one flight of stairs up.</span>");
     expect(h).toContain("<span>Open 11 AM to 11 PM, every day</span>");
   });
-  it("has the phone as a call link, Book on WhatsApp, Get directions and Instagram", () => {
+  it("has the phone as a call link, the Book button, Get directions and Instagram", () => {
     expect(h).toMatch(/<a[^>]*href="tel:\+919945205694"[^>]*>\+91 99452 05694<\/a>/);
-    expect(h).toMatch(/<a[^>]*href="https:\/\/wa\.me\/919945205694"[^>]*>Book on WhatsApp<\/a>/);
+    // Online booking is open in this render (bookingIsOpen default true), so the Book button is the website one.
+    expect(h).toMatch(/<a[^>]*href="\/book"[^>]*>Book a slot<\/a>/);
     expect(h).toMatch(/<a[^>]*href="https:\/\/maps\.app\.goo\.gl\/CsqWQugs4k1pboaD9"[^>]*>Get directions<\/a>/);
     expect(h).toMatch(/<a[^>]*href="https:\/\/instagram\.com\/bisaatclub"[^>]*>Instagram<\/a>/);
   });

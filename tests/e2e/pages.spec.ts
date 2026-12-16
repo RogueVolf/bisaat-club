@@ -11,12 +11,13 @@ test("menu button opens the page menu; Escape closes it and returns focus", asyn
   await expect(menu).toBeHidden();
   await button.tap();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(8);
-  // Contact under the pages: full address, call, WhatsApp and directions
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveCount(9);
+  // Contact under the pages: full address, call, Book and directions
   const contact = menu.getByRole("region", { name: "Contact" });
   await expect(contact).toContainText(ADDRESS);
   await expect(contact.getByRole("link", { name: "+91 99452 05694" })).toHaveAttribute("href", "tel:+919945205694");
-  await expect(contact.getByRole("link", { name: "Book on WhatsApp" })).toHaveAttribute("href", "https://wa.me/919945205694");
+  // Book goes to the website when booking is open, else WhatsApp; both are valid here.
+  await expect(contact.getByRole("link", { name: /^Book/ })).toHaveAttribute("href", /^(\/book|https:\/\/wa\.me\/919945205694)$/);
   await expect(contact.getByRole("link", { name: "Get directions" })).toHaveAttribute("href", "https://maps.app.goo.gl/CsqWQugs4k1pboaD9");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -31,10 +32,10 @@ test("the close button closes the menu and returns focus", async ({ page }) => {
   await expect(page.locator("#menubtn")).toBeFocused();
 });
 
-test("the fourth menu link goes to the prices page", async ({ page }) => {
+test("the fifth menu link goes to the prices page", async ({ page }) => {
   await page.goto("/");
   await page.locator("#menubtn").tap();
-  await page.locator("dialog#menu a").nth(3).tap();
+  await page.locator("dialog#menu a").nth(4).tap();
   await expect(page).toHaveURL(/\/prices$/);
   await expect(page.locator("h1")).toHaveText(SEED.pages.find((p) => p.slug === "prices")!.heading);
 });
@@ -46,7 +47,7 @@ test("the zone card links to the zone's page after Next room", async ({ page }) 
   await expect(page.locator("#title")).toHaveText("PS5 corner");
   const more = page.locator("#more");
   await expect(more).toBeVisible();
-  await expect(more).toHaveAttribute("href", "/whats-here");
+  await expect(more).toHaveAttribute("href", "/ps5");
   await expect(more).toHaveText("More about PS5 corner →");
 });
 
@@ -141,10 +142,9 @@ for (const path of ["/prices", "/baithak", "/book"]) {
     await expect(foot).toContainText("Open 11 AM to 11 PM, every day");
     await expect(foot.getByRole("link", { name: "+91 99452 05694" })).toHaveAttribute("href", "tel:+919945205694");
     await expect(foot.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://instagram.com/bisaatclub");
-    for (const [name, href] of [
-      ["Book on WhatsApp", "https://wa.me/919945205694"],
-      ["Get directions", "https://maps.app.goo.gl/CsqWQugs4k1pboaD9"],
-    ]) {
+    // Book goes to the website when booking is open (internal, no new tab), else WhatsApp.
+    await expect(foot.getByRole("link", { name: /^Book/ })).toHaveAttribute("href", /^(\/book|https:\/\/wa\.me\/919945205694)$/);
+    for (const [name, href] of [["Get directions", "https://maps.app.goo.gl/CsqWQugs4k1pboaD9"]]) {
       const link = foot.getByRole("link", { name });
       await expect(link).toHaveAttribute("href", href);
       await expect(link).toHaveAttribute("target", "_blank");

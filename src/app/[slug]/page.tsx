@@ -51,6 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Blocks({ slug, content, now }: { slug: PageSlug; content: SiteContent; now: number }) {
   const { settings, prices } = content;
   switch (slug) {
+    case "ps5":
+      return <PriceTable prices={prices} ids={["ps5-couch"]} />;
     case "sim-racing":
       // "sim-rig" holds both rigs; older content has a price per rig
       return <PriceTable prices={prices} ids={["sim-rig", "ps5-sim", "xbox-sim"]} />;

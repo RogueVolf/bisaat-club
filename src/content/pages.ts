@@ -2,12 +2,13 @@
 
 /** Page slugs in the global menu order. */
 export const PAGE_SLUGS = [
-  "whats-here", "sim-racing", "third-space", "prices", "library", "baithak", "events", "visit",
+  "whats-here", "ps5", "sim-racing", "third-space", "prices", "library", "baithak", "events", "visit",
 ] as const;
 export type PageSlug = (typeof PAGE_SLUGS)[number];
 
 export const PAGE_LINKS: { slug: PageSlug; label: string }[] = [
   { slug: "whats-here", label: "What's here" },
+  { slug: "ps5", label: "PS5" },
   { slug: "sim-racing", label: "Sim racing" },
   { slug: "third-space", label: "Third space" },
   { slug: "prices", label: "Prices" },
