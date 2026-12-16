@@ -412,6 +412,8 @@ html[data-mode="night"] .decor{opacity:.42}
 #page .games-grid li{display:flex;flex-direction:column;gap:6px;text-align:center}
 #page .games-grid img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:color-mix(in srgb,var(--text) 8%,transparent)}
 #page .games-grid span{font-size:14px;font-weight:600;color:var(--head);line-height:1.25}
+#page .games-cat{margin-top:18px}
+#page .games-cat h3{margin:0;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:color-mix(in srgb,var(--head) 72%,transparent)}
 
 /* Food & drinks editor (/admin) */
 .adm-menu{margin:28px 0 0;padding-top:20px;border-top:1.5px solid var(--line)}

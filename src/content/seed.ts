@@ -290,7 +290,7 @@ export const SEED: SiteContent = {
       sections: [
         {
           heading: "The games",
-          body: "Catan, Azul, Dominion, Cashflow, Chess, Battleship, Codenames, Skull, Taboo, Funemployed!, Drawing Without Dignity, Trio, Vegetable Stock, UNO, UNO Show 'Em No Mercy, Pachisi, Ashta Chamma, a wooden tumbling tower and many jigsaw puzzles.",
+          body: "Strategy games like Catan, Azul, Dominion, Cashflow, Chess and Battleship; party and word games like Codenames, Skull, Taboo, Funemployed!, Drawing Without Dignity, Trio and Vegetable Stock; UNO and UNO Show 'Em No Mercy; the traditional Indian games Pachisi and Ashta Chamma; and a wooden tumbling tower, tic-tac-toe and jigsaw puzzles of 252 and 1000 pieces.",
         },
       ],
     },

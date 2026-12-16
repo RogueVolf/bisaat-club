@@ -15,7 +15,7 @@ import { ZoneList } from "@/components/blocks/ZoneList";
 import { OpensLine } from "@/components/OpensLine";
 import { PageShell } from "@/components/PageShell";
 import { upcomingEvents } from "@/content/events";
-import { GAMES } from "@/content/games";
+import { GAME_CATEGORIES } from "@/content/games";
 import { baithakJsonLd, breadcrumbJsonLd, eventJsonLd, localBusinessJsonLd, raceWeekJsonLd, serializeJsonLd } from "@/content/structured-data";
 import { PAGE_LINKS, PAGE_SLUGS, pageTitle, type PageSlug } from "@/content/pages";
 import type { SiteContent } from "@/content/schema";
@@ -67,7 +67,7 @@ function Blocks({ slug, content, now, menu }: { slug: PageSlug; content: SiteCon
         <>
           <HouseRules rules={settings.houseRules} />
           <PriceTable prices={prices} ids={["chill-pass", "library"]} />
-          <GamesGallery games={GAMES} />
+          <GamesGallery categories={GAME_CATEGORIES} />
         </>
       );
     case "whats-here":
